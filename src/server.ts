@@ -28,7 +28,7 @@ function hints(a: App, wa: string): string[] {
   }
   const tomorrow = addDays(lagosDate(a.clock.now()), 1);
   const t = (type: string, role: string) => all(a, "SELECT * FROM staff_tickets WHERE type=? AND assignee_role=? AND state IN ('open','answered') ORDER BY id", type, role);
-  if (s.role === 'BIS') return [...t('handoff', 'BIS').flatMap(x => [`#${x.id} REPLY `, `#${x.id} OWNER `]), ...t('verify', 'BIS').map(x => `#${x.id} VERIFY ₦${(P(x.context)?.balance ?? 0).toLocaleString()} REF  PAYER `), 'HANDBACK'];
+  if (s.role === 'BIS') return [...t('handoff', 'BIS').flatMap(x => [`#${x.id} REPLY `, `#${x.id} OWNER `]), ...t('verify', 'BIS').map(x => `#${x.id} VERIFY ₦${(P(x.context)?.balance ?? 0).toLocaleString()} ${P(x.context)?.cash ? 'CASH' : 'REF '} PAYER `), ...all(a, "SELECT DISTINCT r.number FROM receipts r JOIN outbox o ON o.idem_key LIKE 'receipt:' || r.number || '%' WHERE o.status='failed'").map(r => `RESEND ${r.number}`), 'HANDBACK'];
   if (s.role === 'OWN') return all(a, "SELECT id FROM staff_tickets WHERE type='owner' AND state IN ('open','pending')").flatMap(x => [`#${x.id} APPROVE`, `#${x.id} REJECT`]);
   const ms = all(a, "SELECT * FROM manifests WHERE state!='departed' ORDER BY locked_at");
   if (s.role === 'TUN') return [...t('date', 'TUN').map(x => `#${x.id} DATE ${tomorrow}`), ...all(a, "SELECT id FROM dispatch_batches WHERE state='review'").flatMap(b => [`${b.id} RELEASE`, `${b.id} 2 REJECT`, `${b.id} 1 FIRST REASON `]),
@@ -63,6 +63,7 @@ function state(a: App, wa: string): Row {
     zones: all(a, 'SELECT * FROM zones ORDER BY cutoff, name'), zone_requests: all(a, 'SELECT * FROM zone_requests ORDER BY id DESC LIMIT 20'), zone_proposals: all(a, 'SELECT * FROM zone_proposals ORDER BY id DESC LIMIT 10').map(z => ({ ...z, result: P(z.result) })),
     trucks: all(a, 'SELECT * FROM trucks'), integrations: all(a, 'SELECT * FROM integrations'), queued_events: get(a, 'SELECT COUNT(*) n FROM inbound_queue')!.n,
     decisions: all(a, 'SELECT * FROM decision_log ORDER BY id DESC LIMIT 30'), changes: all(a, 'SELECT * FROM change_log ORDER BY id DESC LIMIT 60'),
+    failed_sends: all(a, "SELECT id, to_wa, kind, body, fail_action, at FROM outbox WHERE status='failed' ORDER BY id DESC LIMIT 20"),
     offers: all(a, 'SELECT * FROM offers ORDER BY id DESC LIMIT 20'), model_errors: all(a, 'SELECT * FROM model_errors ORDER BY id DESC LIMIT 10'),
     reports: all(a, 'SELECT id, kind, period, summary, at FROM reports ORDER BY id DESC LIMIT 20'),
     steps: all(a, 'SELECT step, note, at FROM step_log ORDER BY id DESC LIMIT 150').reverse(), seen: all(a, 'SELECT DISTINCT step FROM step_log').map(r => r.step),

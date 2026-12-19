@@ -32,7 +32,13 @@ Then open http://localhost:4310 and click **Load demo values**.
 npm test
 ```
 
-32 tests: the ten review walkthroughs, rule-by-rule tests, and one test that fails if any step ID on the design page is never reached.
+35 tests: the ten review walkthroughs, rule-by-rule tests, one test that fails if any step ID on the design page is never reached, and the three simulations.
+
+```powershell
+npm run simulate
+```
+
+Runs the three simulations on their own: 151 customer messages, a full trading week and a failure storm. The findings and fixes from each round are in [docs/IMPROVEMENTS.md](docs/IMPROVEMENTS.md).
 
 ## Using the console
 

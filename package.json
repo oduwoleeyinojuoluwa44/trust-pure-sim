@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning src/server.ts",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "simulate": "node --disable-warning=ExperimentalWarning sim/run.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0"

@@ -2,7 +2,7 @@
 // Z (zones and reports), F3 to F7 (integration failure and recovery) and the scheduler that fires timed steps.
 import type { App, Row } from './core.ts';
 import { all, get, run, iso, J, P, naira, step, send, changeLog, staffWa, setting, staffed, staffedMinutesBetween, lagosDate, lagosHM, lagosAt, addDays, dowOf, isWorkingDay, nextWorkingDay, ddmm } from './core.ts';
-import { receive, ownerRequest, deliverTicket, upsertAccounts, recordPayment, customerDebt } from './flow.ts';
+import { receive, ownerRequest, deliverTicket, upsertAccounts, recordPayment, customerDebt, balanceDue } from './flow.ts';
 
 const nums = (s: string): number[] => (s.match(/\d+/g) ?? []).map(Number);
 const custName = (app: App, code: string) => get(app, 'SELECT name FROM customers WHERE code=?', code)?.name ?? code;
@@ -233,6 +233,8 @@ function editManifest(app: App, staff: Row, mid: string, cmd: string, say: (b: s
   if (!line) return say(`${mid} has no line ${n}. Use ${mid} LINE 2 BAGS 60 or ${mid} REMOVE 2.`);
   if (e) {
     const bags = Number(e[2]); if (bags <= 0) return say('Bags must be above 0.');
+    const cap = get(app, 'SELECT capacity_bags c FROM trucks WHERE n=?', m.vehicle)?.c, load = currentLines(app, m).reduce((s, l) => s + l.bags, 0) - line.bags + bags;
+    if (cap != null && load > cap) return say(`That would put ${load} bags on truck ${m.vehicle}, which carries ${cap}. Nothing was changed.`);
     const o = get(app, 'SELECT * FROM orders WHERE id=?', line.order_id)!;
     const item = get(app, 'SELECT * FROM order_items WHERE order_id=? LIMIT 1', o.id)!;
     const newBags = o.delivered_bags + bags, newTotal = o.total + (bags - line.bags) * item.price;
@@ -242,6 +244,7 @@ function editManifest(app: App, staff: Row, mid: string, cmd: string, say: (b: s
     changeLog(app, 'order', o.id, 'quantity changed after manifest lock', { from: line.bags, to: bags, total: newTotal }, staff.name);
     upsertAccounts(app, o.id);
     const v = newVersion(app, m, [n], staff.name, `line ${n} changed from ${line.bags} to ${bags} bags`, l => { if (l.n === n) { l.bags = bags; l.mismatch = null; } });
+    if (bags > line.bags) balanceDue(app, o.id, 'changed at loading');
     return say(`${mid} is now v${v}.`);
   }
   run(app, 'UPDATE orders SET dispatch_date=?, hold_reason=? WHERE id=?', nextWorkingDay(lagosDate(app.clock.now())), 'removed from manifest', line.order_id);
@@ -304,7 +307,7 @@ function musa(app: App, staff: Row, mid: string, cmd: string, raw: string, say: 
     step(app, 'G7');
     for (const l of ls) {
       const o = get(app, 'SELECT o.*, c.wa_id FROM orders o JOIN customers c ON c.code=o.customer_code WHERE o.id=?', l.order_id)!;
-      if (o.wa_id) send(app, o.wa_id, `Your order ${o.id} (${l.bags} bags) has left our depot and is on its way to ${zoneName(app, o.zone_id)}.`, { key: `dispatch:${o.id}:${o.dispatch_count}`, kind: 'departure' });
+      if (o.wa_id) send(app, o.wa_id, o.dispatch_count > 1 ? `Your order ${o.id} is on its way again: ${l.bags} bags have left our depot for ${zoneName(app, o.zone_id)} (delivery attempt ${o.dispatch_count}).` : `Your order ${o.id} (${l.bags} bags) has left our depot and is on its way to ${zoneName(app, o.zone_id)}.`, { key: `dispatch:${o.id}:${o.dispatch_count}`, kind: 'departure' });
       upsertAccounts(app, o.id);
     }
     return say(`${mid} v${m.version} departed at ${lagosHM(app.clock.now())}. ${ls.length} customer(s) notified once.`);
@@ -319,19 +322,26 @@ function musa(app: App, staff: Row, mid: string, cmd: string, raw: string, say: 
     if (!trip.returned_at) { step(app, 'G7D'); step(app, 'G8'); run(app, 'UPDATE trips SET returned_at=? WHERE manifest_id=?', iso(app), mid); }
     step(app, 'G9');
     const outcome = r[2].toLowerCase();
-    const delivered = outcome === 'delivered' ? line.bags : outcome === 'part' ? Math.min(nums(r[3])[0] ?? 0, line.bags) : 0;
+    const partN = nums(r[3].replace(/DAMAGED\s+\d+/, ''))[0];
+    if (outcome === 'part' && !(partN >= 1 && partN < line.bags)) return say(`A part delivery on line ${line.n} must be between 1 and ${line.bags - 1} bags. Use DELIVERED if all ${line.bags} went, or FAILED if none did.`);
+    const delivered = outcome === 'delivered' ? line.bags : outcome === 'part' ? partN : 0;
     const damaged = Number(r[3].match(/\bDAMAGED\s+(\d+)/)?.[1] ?? 0);
     const reason = raw.match(/\bREASON\s+(.+?)(?:\s+DAMAGED\b.*)?$/i)?.[1] ?? null;
     if (outcome !== 'delivered' && !reason) return say('A part or failed delivery needs a reason: … REASON shop closed');
     const ret = run(app, 'INSERT INTO returns(manifest_id, order_id, outcome, delivered_bags, returned_bags, damaged_bags, reason, at) VALUES (?,?,?,?,?,?,?,?)', mid, line.order_id, outcome, delivered, line.bags - delivered, damaged, reason, iso(app));
     const o = get(app, 'SELECT * FROM orders WHERE id=?', line.order_id)!;
-    if (outcome === 'delivered') { step(app, 'G10'); run(app, "UPDATE orders SET state='Delivered', delivered_bags=delivered_bags+? WHERE id=?", delivered, o.id); }
+    if (outcome === 'delivered') {
+      step(app, 'G10'); run(app, "UPDATE orders SET state='Delivered', delivered_bags=delivered_bags+? WHERE id=?", delivered, o.id);
+      const cashTask = o.payment_status !== 'Paid' && o.payment_path === 'cash' ? get(app, "SELECT id FROM staff_tickets WHERE type='verify' AND order_id=? AND state='open'", o.id) : null;
+      if (cashTask) send(app, staffWa(app, 'BIS'), `${o.id} was delivered on a cash order. When the driver hands in the cash, record it on #${cashTask.id}.`, { key: `cashdue:${o.id}`, kind: 'ticket' });
+    }
     else {
       step(app, 'G11');
       // A failed delivery is not a sale. What is left goes out again as a new line on the same order.
       run(app, "UPDATE orders SET state='Confirmed', delivered_bags=delivered_bags+?, dispatch_date=?, hold_reason=? WHERE id=?", delivered, nextWorkingDay(lagosDate(app.clock.now())), `re-delivery: ${reason}`, o.id);
       changeLog(app, 'order', o.id, outcome === 'part' ? 'part delivered' : 'delivery failed', { delivered, returned: line.bags - delivered, reason }, staff.name);
     }
+    if (damaged > line.bags) return say(`Line ${line.n} carried ${line.bags} bags, so ${damaged} cannot be damaged.`);
     if (damaged > 0) {
       const price = get(app, 'SELECT price FROM order_items WHERE order_id=? LIMIT 1', o.id)!.price;
       run(app, "INSERT OR IGNORE INTO credit_notes(order_id, return_id, kind, bags, value, reason, at) VALUES (?,?, 'credit_note', ?,?,?,?)", o.id, Number(ret.lastInsertRowid), damaged, damaged * price, `damaged on ${mid}`, iso(app));
@@ -656,8 +666,8 @@ export function tick(app: App): Row {
   if (staffed(now)) for (const t of all(app, "SELECT * FROM staff_tickets WHERE state='queued'")) { if (t.type === 'handoff') step(app, 'H5'); deliverTicket(app, t); fired.push(`deliver:${t.id}`); }
 
   // H6R: Bisi's tickets. Remind at 2, 4, 6 and 8 staffed minutes; escalate to the owner at 10.
-  for (const t of all(app, "SELECT * FROM staff_tickets WHERE assignee_role='BIS' AND state='open' AND sent_at IS NOT NULL")) {
-    const mins = staffedMinutesBetween(new Date(t.sent_at), now); const sentMarks: number[] = P(t.reminders) ?? [];
+  for (const t of all(app, "SELECT * FROM staff_tickets WHERE assignee_role='BIS' AND state='open' AND sent_at IS NOT NULL AND remind_from IS NOT NULL")) {
+    const mins = staffedMinutesBetween(new Date(t.remind_from > t.sent_at ? t.remind_from : t.sent_at), now); const sentMarks: number[] = P(t.reminders) ?? [];
     const dueMarks = [2, 4, 6, 8].filter(m => mins >= m && !sentMarks.includes(m));
     if (dueMarks.length) {
       step(app, 'H6R');

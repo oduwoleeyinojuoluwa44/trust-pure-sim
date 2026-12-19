@@ -121,6 +121,9 @@ export function sendFailed(app: App, outboxId: number): void {
 export function open(path: string): DatabaseSync {
   const db = new DatabaseSync(path);
   db.exec(SCHEMA);
+  // Columns added after the first release: bring an older local database up to date.
+  const has = (table: string, col: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as Row[]).some(c => c.name === col);
+  if (!has('staff_tickets', 'remind_from')) { db.exec('ALTER TABLE staff_tickets ADD COLUMN remind_from TEXT'); db.exec("UPDATE staff_tickets SET remind_from = sent_at WHERE type = 'handoff'"); }
   return db;
 }
 
@@ -152,7 +155,7 @@ CREATE TABLE IF NOT EXISTS offers(id INTEGER PRIMARY KEY, conversation_id INTEGE
 CREATE TABLE IF NOT EXISTS zone_requests(id INTEGER PRIMARY KEY, conversation_id INTEGER, place TEXT, message TEXT, at TEXT);
 CREATE TABLE IF NOT EXISTS staff_tickets(id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, reason TEXT, conversation_id INTEGER, order_id TEXT, assignee_role TEXT NOT NULL,
   state TEXT NOT NULL DEFAULT 'open', idem_key TEXT UNIQUE, context TEXT, created_at TEXT, sent_at TEXT, answered_at TEXT, answered_by TEXT, answer TEXT,
-  reminders TEXT NOT NULL DEFAULT '[]', escalated_at TEXT, closed_at TEXT);
+  reminders TEXT NOT NULL DEFAULT '[]', escalated_at TEXT, closed_at TEXT, remind_from TEXT);
 INSERT OR IGNORE INTO sqlite_sequence(name, seq) SELECT 'staff_tickets', 100 WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='staff_tickets');
 CREATE TABLE IF NOT EXISTS payment_claims(id INTEGER PRIMARY KEY, order_id TEXT, conversation_id INTEGER, payer TEXT, ref TEXT, amount INTEGER, screenshot INTEGER NOT NULL DEFAULT 0, at TEXT);
 CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY, order_id TEXT NOT NULL, amount INTEGER NOT NULL, reference TEXT NOT NULL UNIQUE, payer TEXT, method TEXT, confirmer TEXT, at TEXT NOT NULL);

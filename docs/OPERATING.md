@@ -97,7 +97,8 @@ Notes:
 | | `HANDBACK` or `#104 HANDBACK` | Gives the chat back to automation |
 | | `#104 OWNER note` | Sends the case to Mr Bolaji for a decision |
 | | `#105 VERIFY ₦24,000 REF TP2391 PAYER Chika Stores` | Records a transfer you saw in the bank record |
-| | `#105 VERIFY ₦24,000 CASH PAYER Chika Stores` | Records cash received |
+| | `#105 VERIFY ₦24,000 CASH PAYER Chika Stores` | Records cash received. Every cash order gives Bisi a task number for this |
+| | `RESEND R-000002` | Sends a receipt again as text, same number, only if its last send failed |
 | **Tunde** | `#106 DATE 2026-12-21` | Confirms a delivery date (also `TODAY`, `TOMORROW`, `21/12`) |
 | | `D-2411 2, 4 REJECT` | Moves those list numbers to the next working day |
 | | `D-2411 3 FIRST REASON why` | Puts one order first. A reason is required |
@@ -140,7 +141,10 @@ Adaeze does not use WhatsApp commands. She works in the **Accounts sheet** tab. 
 | PDF fails | Tick **PDF fails** before verifying | The receipt arrives as text with the same number |
 | Bottled water | Send `I want 10 bottle water to Epe` | Politely refused; sachet bags only |
 | Unserved area | Send `do you deliver to Badagry?` | Polite decline; the request is logged for the owner |
-| Cancel | Send `please cancel my order` | Asked why first; then cancelled with the reason |
+| Cancel | Send `please cancel my order` | Asked why first; then cancelled with the reason. Once the order is on today's list or a locked truck, it goes to Bisi instead |
+| Too big for a truck | Order more bags than the largest truck carries | Goes to Bisi; no quote |
+| Thank-you | Send `Thank you` or 🙏 | A short acknowledgement, no ticket |
+| Asks how to pay | Send `wetin be una account number` | The owner-approved details for the open order |
 | Credit | Customer C020 (demo credit limit) sends an order `on credit`; then try C014 | C020 goes through. C014 goes to the owner |
 | Outside hours | Set the time to 8pm, ask for a person | Ticket shows as queued and reaches Bisi at 7am |
 | Slow reply | Leave a Bisi ticket open, click **+1 min** ten times | Reminders at 2, 4, 6, 8 minutes; the owner at 10 |
@@ -198,6 +202,14 @@ You can also pick "Claude" in the top bar while the app is running. The model is
 ```powershell
 npm test
 ```
+
+- **Run the three simulations** (151 customer messages, a full trading week, a failure storm). It prints anything that did not hold:
+
+```powershell
+npm run simulate
+```
+
+What the simulations found and what was changed is in [IMPROVEMENTS.md](IMPROVEMENTS.md).
 
 ## 12. If something goes wrong
 

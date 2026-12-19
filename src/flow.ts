@@ -122,14 +122,22 @@ async function interpret(app: App, conv: Row, text: string, type: string): Promi
     if (out.items.length && out.items.every(i => i.quantity)) cart.items = cart.items.filter((i: any) => out.items.some(o => o.sku === i.sku) || i.quantity);
     cart.zone = out.zone ?? cart.zone; cart.place = out.place ?? cart.place; cart.payment_path = out.payment_path ?? cart.payment_path;
     if (out.business_name) cart.business_name = out.business_name;
+    if (out.payer) cart.payer = out.payer;
     run(app, 'UPDATE conversations SET cart=? WHERE id=?', J(cart), conv.id);
     conv = get(app, 'SELECT * FROM conversations WHERE id=?', conv.id)!;
   }
+  if (out.intent === 'change' && !out.items.length && !out.unclear.length && get(app, "SELECT 1 FROM quotes WHERE conversation_id=? AND status='open'", conv.id)) {
+    step(app, 'C6');
+    run(app, "UPDATE conversations SET pending='edit' WHERE id=?", conv.id);
+    send(app, conv.wa_id, 'No problem, the quote is still open. How many bags would you like instead?', { actor: 'AI' });
+    return { editing: true };
+  }
   step(app, 'B6');
   const unclear = [...out.unclear];
+  const offCatalogue = ordering && cart.items.some((i: any) => !get(app, 'SELECT 1 FROM products WHERE sku=? AND active=1', i.sku));
   const hasOrderOpen = !!get(app, "SELECT 1 FROM orders o JOIN customers c ON c.code=o.customer_code WHERE c.wa_id=? AND o.state='Confirmed' AND o.payment_status!='Paid'", conv.wa_id);
   if (out.intent !== 'confirm' && ordering && !(out.payment_path && !out.items.length && hasOrderOpen) && conv.pending !== 'collect_customer'
-    && !cart.items.some((i: any) => i.quantity) && !unclear.includes('quantity')) unclear.push('quantity');
+    && !offCatalogue && !cart.items.some((i: any) => i.quantity) && !unclear.includes('quantity')) unclear.push('quantity');
   if (unclear.length || out.confidence < 0.6) {
     step(app, 'B7');
     if (conv.clarify_count >= 1) return handoff(app, conv, 'uncertain', text);
@@ -148,6 +156,8 @@ async function interpret(app: App, conv: Row, text: string, type: string): Promi
     case 'paid_claim': return paymentClaim(app, conv, out);
     case 'date_query': return dateQuestion(app, conv);
     case 'cancel': return cancel(app, conv, out);
+    case 'payment_details': return paymentDetails(app, conv);
+    case 'acknowledge': send(app, conv.wa_id, 'You are welcome. Message us any time you need sachet water.', { actor: 'AI' }); return { ack: true };
     default: return catalogue(app, conv);
   }
 }
@@ -257,6 +267,8 @@ function quoteFlow(app: App, conv: Row, cust: Row, cart: any, o: { requote?: boo
     return { invalid: body };
   }
   const bags = items.reduce((s: number, i: any) => s + i.quantity, 0);
+  const biggest = get(app, 'SELECT MAX(capacity_bags) c FROM trucks')?.c;
+  if (biggest != null && bags > biggest) return handoff(app, conv, 'exceeds_truck_capacity', `${bags} bags is more than one truck carries (${biggest}).`, { bags, truck_capacity: biggest });
   if (!o.requote) {
     step(app, 'C3D');
     const since = new Date(app.clock.now().getTime() - 30 * 60000).toISOString();
@@ -318,6 +330,8 @@ function confirmQuote(app: App, conv: Row): Row {
   const q = get(app, 'SELECT * FROM quotes WHERE conversation_id=? ORDER BY version DESC LIMIT 1', conv.id);
   if (!q || q.status !== 'open') { send(app, conv.wa_id, 'There is no open quote to confirm. Tell us how many bags you need and where to deliver.', { actor: 'AI' }); return { no_quote: true }; }
   const cust = get(app, 'SELECT * FROM customers WHERE code=?', q.customer_code)!;
+  const qz = get(app, 'SELECT * FROM zones WHERE id=?', q.zone_id);
+  if (!qz?.active) { run(app, "UPDATE quotes SET status='superseded' WHERE id=?", q.id); run(app, 'UPDATE conversations SET cart=NULL WHERE id=?', conv.id); return declineZone(app, conv, qz?.name ?? 'that area', 'confirming a quote for a zone that is no longer served'); }
   const lines = P(q.lines);
   const stale = lines.some((l: any) => { const p = get(app, 'SELECT * FROM products WHERE sku=?', l.sku)!; return !p.active || !p.available || (conv.agreed_price ?? p.price) !== l.price; });
   if (stale) {
@@ -328,6 +342,7 @@ function confirmQuote(app: App, conv: Row): Row {
   }
   const cart = P(conv.cart);
   const order = createOrder(app, q, cust, cart?.started_at ?? q.created_at, conv, 'whatsapp');
+  if (cart?.payer) changeLog(app, 'order', order.id, 'customer said someone else will pay', { expected_payer: cart.payer }, 'SYS');
   run(app, 'UPDATE conversations SET cart=NULL, agreed_price=NULL, pending=NULL, bargain_count=0, clarify_count=0 WHERE id=?', conv.id);
   return choosePath(app, order, cart?.payment_path ?? 'transfer');
 }
@@ -355,14 +370,16 @@ function createOrder(app: App, q: Row, cust: Row, receivedAt: string, conv: Row 
 
 export function choosePath(app: App, order: Row, pathName: string): Row {
   step(app, 'C9');
+  const was = order.payment_path;
   run(app, 'UPDATE orders SET payment_path=? WHERE id=?', pathName, order.id);
   order = get(app, 'SELECT * FROM orders WHERE id=?', order.id)!;
   if (pathName === 'cash') {
     step(app, 'C9C');
     tell(app, order, `Order ${order.id} is confirmed for ${order.bags} bags, ${naira(order.total)}, cash. It stays unpaid on our record until the cash is received.`);
-    return { order: order.id, path: 'cash' };
+    return { path: 'cash', ...openVerify(app, order, null, true) };
   }
   if (pathName === 'credit') return credit(app, order);
+  if (was === 'cash') openVerify(app, order, null); // back from cash to transfer: relabel the task
   return startTransfer(app, order);
 }
 
@@ -380,7 +397,8 @@ export function formOrder(app: App, f: { customer_code?: string; name?: string; 
   step(app, 'C3');
   const p = get(app, "SELECT * FROM products WHERE sku='SACHET'")!;
   const zone = get(app, 'SELECT * FROM zones WHERE id=? OR LOWER(name)=LOWER(?)', f.zone, f.zone);
-  const bad = !Number.isInteger(f.bags) || f.bags <= 0 ? 'Bags must be a whole number above 0.' : !p.active || !p.available ? 'Sachet bags are not available.' : !zone?.active ? 'That zone is not served.' : '';
+  const big = get(app, 'SELECT MAX(capacity_bags) c FROM trucks')?.c;
+  const bad = !Number.isInteger(f.bags) || f.bags <= 0 ? 'Bags must be a whole number above 0.' : big != null && f.bags > big ? `${f.bags} bags is more than one truck carries (${big}). Split it into separate orders.` : !p.active || !p.available ? 'Sachet bags are not available.' : !zone?.active ? 'That zone is not served.' : '';
   if (bad || !zone) { step(app, 'C3N'); return { error: bad }; }
   step(app, 'C3D');
   const since = new Date(app.clock.now().getTime() - 30 * 60000).toISOString();
@@ -397,6 +415,9 @@ function cancel(app: App, conv: Row, out: AiOutput): Row {
   step(app, 'C10');
   const order = get(app, "SELECT o.* FROM orders o JOIN customers c ON c.code=o.customer_code WHERE c.wa_id=? AND o.state='Confirmed' ORDER BY o.created_at DESC LIMIT 1", conv.wa_id);
   if (!order) { run(app, 'UPDATE conversations SET pending=NULL, cart=NULL WHERE id=?', conv.id); send(app, conv.wa_id, 'You have no open order to cancel. Any quote you had is now closed.', { actor: 'AI' }); run(app, "UPDATE quotes SET status='superseded' WHERE conversation_id=? AND status='open'", conv.id); return { nothing_to_cancel: true }; }
+  const loading = get(app, "SELECT 1 FROM manifest_lines ml JOIN manifests m ON m.id=ml.manifest_id AND m.version=ml.version WHERE ml.order_id=? AND m.state IN ('locked','complete')", order.id)
+    ?? get(app, "SELECT 1 FROM batch_lines l JOIN dispatch_batches b ON b.id=l.batch_id WHERE l.order_id=? AND l.status IN ('listed','released') AND b.date=?", order.id, lagosDate(app.clock.now()));
+  if (loading) return handoff(app, conv, 'cancel_after_loading_list', `Wants to cancel ${order.id}, which is already on today's dispatch list or a locked truck.`, { order: order.id, cancel_reason: out.cancel_reason });
   if (!out.cancel_reason) {
     step(app, 'B7R');
     run(app, "UPDATE conversations SET pending='cancel_reason' WHERE id=?", conv.id);
@@ -453,7 +474,8 @@ export function ticketText(app: App, t: Row): string {
   if (t.type === 'handoff') return [`#${t.id} HANDOFF (${t.reason}) ${who}`, ...(c.transcript ?? []).map((x: string) => '  “' + x + '”'),
     c.cart ? 'Cart: ' + J(c.cart.items) : '', c.payment_state ? `Order ${c.payment_state.id}: ${c.payment_state.payment_status}` : '', c.existing_order ? `Existing order: ${c.existing_order}` : '',
     c.offered_price != null ? `Offer: ${naira(c.offered_price)}` : '', `Suggested: ${c.suggested_reply}`, `Reply: #${t.id} REPLY your wording. Then HANDBACK, or #${t.id} OWNER for an exception.`].filter(Boolean).join('\n');
-  if (t.type === 'verify') return [`#${t.id} VERIFY PAYMENT ${t.order_id} ${who}`, `Balance due: ${naira(c.balance)}`, c.claim ? `Customer says: payer ${c.claim.payer ?? '?'}, ref ${c.claim.ref ?? '?'}, amount ${c.claim.amount != null ? naira(c.claim.amount) : '?'}${c.claim.screenshot ? ' (screenshot only)' : ''}` : 'No claim from the customer yet.',
+  if (t.type === 'verify' && c.cash && !c.claim) return [`#${t.id} CASH ORDER ${t.order_id} ${c.customer}`, `Due: ${naira(c.balance)}. It stays Unpaid until the cash is in.`, `When you have the cash, reply: #${t.id} VERIFY ₦${c.balance.toLocaleString()} CASH PAYER ${String(c.customer).replace(/ \(C\d+\)$/, '')}`].join('\n');
+  if (t.type === 'verify') return [`#${t.id} VERIFY PAYMENT ${t.order_id} ${who || c.customer}`, `Balance due: ${naira(c.balance)}`, c.claim ? `Customer says: payer ${c.claim.payer ?? '?'}, ref ${c.claim.ref ?? '?'}, amount ${c.claim.amount != null ? naira(c.claim.amount) : '?'}${c.claim.screenshot ? ' (screenshot only)' : ''}` : 'No claim from the customer yet.',
     `Check the actual bank or cash record, then reply: #${t.id} VERIFY ₦amount REF reference PAYER name  (or CASH in place of REF reference)`].join('\n');
   if (t.type === 'date') return [`#${t.id} PROMISE DATE ${t.order_id} ${c.customer}`, `${c.bags} bags to ${c.zone}` + (c.requested_date ? `, asked for ${c.requested_date}` : ''), `Reply: #${t.id} DATE YYYY-MM-DD`].join('\n');
   return [`#${t.id} OWNER DECISION (${t.reason})`, ...Object.entries(c.facts ?? {}).map(([k, v]) => `  ${k}: ${typeof v === 'object' ? J(v) : v}`), `Reply: #${t.id} APPROVE or #${t.id} REJECT`].join('\n');
@@ -467,7 +489,8 @@ export function deliverTicket(app: App, t: Row, traceH = false): void {
     return;
   }
   if (traceH) step(app, 'H5');
-  run(app, "UPDATE staff_tickets SET state='open', sent_at=? WHERE id=?", iso(app), t.id);
+  run(app, "UPDATE staff_tickets SET state='open', sent_at=?, remind_from=CASE WHEN type='verify' THEN remind_from ELSE ? END WHERE id=?", iso(app), iso(app), t.id);
+  if (t.type === 'verify' && P(t.context)?.claim) run(app, 'UPDATE staff_tickets SET remind_from=? WHERE id=?', iso(app), t.id);
   send(app, staffWa(app, t.assignee_role), ticketText(app, t), { key: `ticket:${t.id}`, kind: 'ticket', critical: true });
 }
 
@@ -488,6 +511,8 @@ async function staffRouter(app: App, staff: Row, text: string): Promise<Row> {
     if (id && verb === 'REPLY') return staffReply(app, staff, id, rest);
     if (id && verb === 'VERIFY') return verifyPayment(app, staff, id, rest);
     if (id && verb === 'OWNER') return needsOwner(app, staff, id, rest);
+    const rs = text.match(/^RESEND\s+(R-\d+)$/i);
+    if (rs) return resendReceipt(app, staff, rs[1].toUpperCase());
     if (!m && text) {
       const openT = all(app, "SELECT id FROM staff_tickets WHERE type='handoff' AND assignee_role='BIS' AND state='open'");
       if (openT.length === 1) return staffReply(app, staff, openT[0].id, text);
@@ -622,14 +647,19 @@ function startTransfer(app: App, order: Row): Row {
   return openVerify(app, order, null);
 }
 
-function openVerify(app: App, order: Row, claim: Row | null): Row {
-  step(app, 'P4');
+function openVerify(app: App, order: Row, claim: Row | null, cash = false): Row {
+  if (!cash) step(app, 'P4');
   const closed = get(app, "SELECT COUNT(*) c FROM staff_tickets WHERE type='verify' AND order_id=? AND state='closed'", order.id)!.c;
   const cust = get(app, 'SELECT * FROM customers WHERE code=?', order.customer_code)!;
-  const ctx = { customer: `${cust.name} (${cust.code})`, balance: order.total - paidSoFar(app, order.id), claim };
+  const ctx = { customer: `${cust.name} (${cust.code})`, balance: order.total - paidSoFar(app, order.id), claim, cash: cash || order.payment_path === 'cash' };
   const t = createTicket(app, { type: 'verify', reason: 'payment', conversation_id: order.conversation_id, order_id: order.id, role: 'BIS', context: ctx, key: `verify:${order.id}:${closed}` });
   if (t.isNew) deliverTicket(app, t.row);
-  else if (claim) {
+  if (claim) run(app, "UPDATE staff_tickets SET remind_from=?, reminders='[]' WHERE id=? AND state IN ('open','queued')", iso(app), t.row.id);
+  if (!t.isNew && !claim && ctx.cash !== !!P(t.row.context)?.cash) {
+    run(app, 'UPDATE staff_tickets SET context=? WHERE id=?', J({ ...P(t.row.context), ...ctx, claim: P(t.row.context)?.claim ?? null }), t.row.id);
+    if (t.row.state === 'open') send(app, staffWa(app, 'BIS'), ticketText(app, get(app, 'SELECT * FROM staff_tickets WHERE id=?', t.row.id)!), { key: `ticket:${t.row.id}:path:${iso(app)}`, kind: 'ticket' });
+  }
+  if (!t.isNew && claim) {
     run(app, 'UPDATE staff_tickets SET context=? WHERE id=?', J(ctx), t.row.id);
     if (t.row.state === 'open') send(app, staffWa(app, 'BIS'), ticketText(app, get(app, 'SELECT * FROM staff_tickets WHERE id=?', t.row.id)!), { key: `claim:${claim.id}`, kind: 'ticket' });
   }
@@ -639,7 +669,11 @@ function openVerify(app: App, order: Row, claim: Row | null): Row {
 function paymentClaim(app: App, conv: Row, out: AiOutput): Row {
   step(app, 'P3');
   const order = get(app, "SELECT o.* FROM orders o JOIN customers c ON c.code=o.customer_code WHERE c.wa_id=? AND o.state='Confirmed' AND o.payment_status!='Paid' ORDER BY o.created_at DESC LIMIT 1", conv.wa_id);
-  if (!order) return handoff(app, conv, 'uncertain', 'Customer says they paid, but there is no unpaid order on record.');
+  if (!order) {
+    const done = get(app, "SELECT o.id, (SELECT number FROM receipts r WHERE r.order_id=o.id ORDER BY r.at DESC, r.number DESC LIMIT 1) receipt FROM orders o JOIN customers c ON c.code=o.customer_code WHERE c.wa_id=? AND o.payment_status='Paid' AND o.state!='Cancelled' ORDER BY o.created_at DESC LIMIT 1", conv.wa_id);
+    if (done) { send(app, conv.wa_id, `Order ${done.id} is already fully paid on our record${done.receipt ? ' (receipt ' + done.receipt + ')' : ''}. Thank you.`, { actor: 'AI' }); return { already_paid: done.id }; }
+    return handoff(app, conv, 'uncertain', 'Customer says they paid, but there is no unpaid order on record.');
+  }
   const r = run(app, 'INSERT INTO payment_claims(order_id, conversation_id, payer, ref, amount, screenshot, at) VALUES (?,?,?,?,?,?,?)', order.id, conv.id, out.payer, out.payment_ref, out.amount, out.screenshot ? 1 : 0, iso(app));
   // A claim or a screenshot never marks an order Paid. Bisi checks the actual record.
   send(app, conv.wa_id, `Thank you. We are checking this against our bank record for order ${order.id} and will send your receipt once it is confirmed.`, { actor: 'AI' });
@@ -670,6 +704,8 @@ export function providerPayment(app: App, e: { signature: string; status: string
   if (e.signature !== (setting(app, 'provider_secret').value ?? 'sim-secret')) return { error: 'bad signature' };
   if (e.currency !== 'NGN' || e.status !== 'settled') return { error: 'not a settled naira credit' };
   const order = get(app, "SELECT * FROM orders WHERE id=? AND state='Confirmed'", e.order_ref);
+  const same = get(app, 'SELECT id FROM payments WHERE reference=? AND order_id=? AND amount=?', e.reference.toUpperCase(), e.order_ref, e.amount);
+  if (same) return { duplicate: true, payment: same.id };
   if (!order) return { error: 'no such open order' };
   return matchPayment(app, order, { amount: e.amount, reference: e.reference.toUpperCase(), payer: e.sender, method: 'feed', confirmer: 'verified provider feed' });
 }
@@ -750,6 +786,41 @@ function issueReceipt(app: App, order: Row, paymentId: number, balance: number):
   return number;
 }
 
+/** F6 for receipts: checked against the provider status first, then sent again as text under the same number. */
+function resendReceipt(app: App, staff: Row, number: string): Row {
+  const r = get(app, 'SELECT * FROM receipts WHERE number=?', number);
+  const say = (b: string) => { send(app, staff.wa_id, b, { kind: 'system' }); return { reply: b }; };
+  if (!r) return say(`There is no receipt ${number}.`);
+  const lastSend = get(app, "SELECT status FROM outbox WHERE idem_key LIKE ? ORDER BY id DESC LIMIT 1", `receipt:${number}%`);
+  if (lastSend && lastSend.status !== 'failed') return say(`${number} was already ${lastSend.status}. It was not sent again.`);
+  const tries = get(app, 'SELECT COUNT(*) n FROM outbox WHERE idem_key LIKE ?', `receipt:${number}%`)!.n;
+  tell(app, get(app, 'SELECT * FROM orders WHERE id=?', r.order_id)!, r.body, { kind: 'receipt_text', key: `receipt:${number}:resend${tries}`, actor: 'SYS' });
+  run(app, 'UPDATE receipts SET text_sent=1 WHERE number=?', number);
+  return say(`${number} sent again as text. No new receipt number was used.`);
+}
+
+/** The customer asks how to pay. Only owner-approved details are ever sent. */
+function paymentDetails(app: App, conv: Row): Row {
+  const order = get(app, "SELECT o.* FROM orders o JOIN customers c ON c.code=o.customer_code WHERE c.wa_id=? AND o.state='Confirmed' AND o.payment_status!='Paid' ORDER BY o.created_at DESC LIMIT 1", conv.wa_id);
+  if (!order) { send(app, conv.wa_id, 'We send our payment details with your order. How many bags would you like, and where should we deliver?', { actor: 'AI' }); return { account_details: true }; }
+  step(app, 'P1');
+  const bank = setting(app, 'bank_details');
+  if (bank.status !== 'set') {
+    send(app, conv.wa_id, `Our sales desk will send you the payment details for order ${order.id}.`, { actor: 'AI' });
+    send(app, staffWa(app, 'BIS'), `Order ${order.id}: the customer asked for account details, but none are owner-approved. Please give them yourself.`, { key: `nobank:${order.id}:${iso(app)}`, kind: 'ticket', critical: true });
+  } else send(app, conv.wa_id, `For order ${order.id}, balance ${naira(order.total - paidSoFar(app, order.id))}: pay by transfer to ${bank.value.bank}, ${bank.value.account_number}, ${bank.value.account_name}. Use ${order.id} as the reference, then send us the name on the payment.`, { actor: 'AI', kind: 'payment_details' });
+  return { account_details: true };
+}
+
+/** An order's total went up after payment (bags added after lock): tell the customer and give Bisi a task. */
+export function balanceDue(app: App, orderId: string, why: string): void {
+  const order = get(app, 'SELECT * FROM orders WHERE id=?', orderId)!;
+  const due = order.total - paidSoFar(app, orderId);
+  if (due <= 0 || order.credit_ok) return;
+  tell(app, order, `Order ${order.id} is now ${order.bags} bags, ${naira(order.total)} (${why}). Balance to pay: ${naira(due)}.`, { actor: 'SYS' });
+  openVerify(app, order, null, order.payment_path === 'cash');
+}
+
 /** P10 and M3: the accounts row Adaeze sees. One row per order, upserted, never duplicated. */
 export function upsertAccounts(app: App, orderId: string): void {
   const o = get(app, 'SELECT * FROM orders WHERE id=?', orderId); if (!o) return;
@@ -774,9 +845,9 @@ export function requestDate(app: App, order: Row): Row {
 function dateQuestion(app: App, conv: Row): Row {
   const order = get(app, "SELECT o.* FROM orders o JOIN customers c ON c.code=o.customer_code WHERE c.wa_id=? AND o.state IN ('Confirmed','Dispatched') ORDER BY o.created_at DESC LIMIT 1", conv.wa_id);
   if (!order) { send(app, conv.wa_id, 'We confirm a delivery date with our operations lead once you place an order. How many bags would you like, and where?', { actor: 'AI' }); return { no_order: true }; }
-  if (order.promised_date) return sendDate(app, order);
+  if (order.promised_date) return sendDate(app, order, true);
   const r = requestDate(app, order);
-  send(app, conv.wa_id, `We have asked our operations lead for the delivery date for order ${order.id}. We will send it as soon as he confirms.`, { actor: 'AI', key: `datepending:${order.id}` });
+  send(app, conv.wa_id, `We have asked our operations lead for the delivery date for order ${order.id}. We will send it as soon as he confirms.`, { actor: 'AI' });
   return r;
 }
 
@@ -809,11 +880,11 @@ function setDate(app: App, staff: Row, id: number, rest: string): Row {
   return sendDate(app, get(app, 'SELECT * FROM orders WHERE id=?', t.order_id)!);
 }
 
-function sendDate(app: App, order: Row): Row {
+function sendDate(app: App, order: Row, asked = false): Row {
   step(app, 'D4');
   // The date comes only from the record Tunde confirmed.
   const zone = get(app, 'SELECT name FROM zones WHERE id=?', order.zone_id)!.name;
-  tell(app, order, `Delivery date confirmed for order ${order.id}: ${order.promised_date}.\n${order.bags} bags to ${zone}, ${naira(order.total)}, ${order.payment_status}.`, { key: `date:${order.id}:${order.promised_date}` });
+  tell(app, order, `Delivery date confirmed for order ${order.id}: ${order.promised_date}.\n${order.bags} bags to ${zone}, ${naira(order.total)}, ${order.payment_status}.` + (order.state === 'Dispatched' ? ' It has left our depot.' : ''), asked ? {} : { key: `date:${order.id}:${order.promised_date}` });
   return { order: order.id, promised_date: order.promised_date };
 }
 
