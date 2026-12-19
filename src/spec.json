@@ -1,0 +1,4685 @@
+{
+ "actors": [
+  {
+   "id": "CUS",
+   "name": "Customer",
+   "role": "Orders by text, voice note or menu buttons on the Trust Pure WhatsApp number; confirms quotes; pays by transfer or cash; receives quote, receipt, date and departure notice.",
+   "commands": []
+  },
+  {
+   "id": "AI",
+   "name": "Claude agent",
+   "role": "Reads messages and transcripts, asks one clarification at a time, drafts replies and calls allowlisted tools only. Never sets prices, payment status, dates or records. Designed and evaluated by Khalif.",
+   "commands": []
+  },
+  {
+   "id": "SYS",
+   "name": "n8n + database",
+   "role": "Routes every event, validates AI output and staff commands, calculates money, writes the Supabase record and ChangeLog, sends messages, runs timers and schedules. Taofeek owns the AI-to-system path; Emmanuel owns records and rules.",
+   "commands": []
+  },
+  {
+   "id": "BIS",
+   "name": "Bisi (sales)",
+   "role": "Gets every handoff ticket with the transcript and context, verifies actual bank or cash records, uses the under-30-second call/walk-in form, and hands chats back to automation.",
+   "commands": [
+    "#104 REPLY We can deliver to your area…",
+    "#105 VERIFY ₦24,000 REF TP2391 PAYER Chika Stores",
+    "HANDBACK (wording proposed)"
+   ]
+  },
+  {
+   "id": "TUN",
+   "name": "Tunde (operations)",
+   "role": "Confirms every promise date, reviews the daily dispatch list, controls vehicles, capacity and priority overrides, and supplies trip inputs.",
+   "commands": [
+    "D-2411 2, 4 REJECT",
+    "D-2411 RELEASE"
+   ]
+  },
+  {
+   "id": "KUN",
+   "name": "Kunle (lead loader)",
+   "role": "Selects available loaders, assigns them to trucks and allocates released orders within Tunde's plan.",
+   "commands": [
+    "AVAILABLE 1, 2, 3, 4, 6, 8"
+   ]
+  },
+  {
+   "id": "LOD",
+   "name": "Loaders (8)",
+   "role": "Physically check bags for each manifest line, one order at a time, and confirm the full list.",
+   "commands": [
+    "NEXT",
+    "BACK",
+    "CONFIRM"
+   ]
+  },
+  {
+   "id": "MUS",
+   "name": "Musa (gate)",
+   "role": "Sees live loading progress, assigns the driver, confirms actual departure on the current manifest only, and records returns.",
+   "commands": [
+    "M-2411-T03 DRIVER 1 TRUCK 3",
+    "M-2411-T03 V2 CONFIRM DEPARTURE"
+   ]
+  },
+  {
+   "id": "DRV",
+   "name": "Drivers (5)",
+   "role": "Take the assigned truck and report delivery or return outcomes to Musa. No system commands.",
+   "commands": []
+  },
+  {
+   "id": "ADA",
+   "name": "Adaeze (accounts)",
+   "role": "Works in the role-based Google Sheet: reconciliation and aliases, unit cost by working day 3, credit-note review and month close.",
+   "commands": []
+  },
+  {
+   "id": "OWN",
+   "name": "Mr Bolaji Adewale (owner)",
+   "role": "Approves prices, bands, floors, credit, zones, refunds, sensitive changes and campaigns; receives daily, weekly and monthly reports.",
+   "commands": []
+  }
+ ],
+ "workflows": [
+  {
+   "id": "A",
+   "name": "Message intake and routing",
+   "builder": "T",
+   "summary": "Every WhatsApp event: dedupe, log, route to staff or customer, transcribe voice."
+  },
+  {
+   "id": "B",
+   "name": "Conversation and AI interpretation",
+   "builder": "K",
+   "summary": "Claude reads the message; output is validated; clarify, hand off or route by intent."
+  },
+  {
+   "id": "C",
+   "name": "Quote, order and duplicates",
+   "builder": "E",
+   "summary": "Identify the customer, validate, quote from the database, confirm and create one order."
+  },
+  {
+   "id": "H",
+   "name": "Bisi handoff and staff replies",
+   "builder": "T",
+   "summary": "Typed tickets, pause and resume, reminders and the staff command router."
+  },
+  {
+   "id": "P",
+   "name": "Payment and receipt",
+   "builder": "E",
+   "summary": "Approved account details, Bisi verification, one payment record, numbered receipt."
+  },
+  {
+   "id": "D",
+   "name": "Delivery date and credit",
+   "builder": "E",
+   "summary": "Tunde confirms every date; credit within limits or to the owner."
+  },
+  {
+   "id": "O",
+   "name": "Owner approvals",
+   "builder": "E",
+   "summary": "Everything only Mr Bolaji may approve, with reminders and no default action."
+  },
+  {
+   "id": "Q",
+   "name": "Dispatch queue",
+   "builder": "E",
+   "summary": "Cut-off, eligibility, FIFO list for Tunde, rejections and release."
+  },
+  {
+   "id": "L",
+   "name": "Loading checklist",
+   "builder": "E",
+   "summary": "Kunle allocates, manifest locks, loaders check each line, changes create new versions."
+  },
+  {
+   "id": "G",
+   "name": "Gate, departure and returns",
+   "builder": "E",
+   "summary": "Musa releases only current complete manifests; one departure and one notice; returns."
+  },
+  {
+   "id": "M",
+   "name": "Accounts and month close",
+   "builder": "E",
+   "summary": "Adaeze's sheet, reconciliation, unit cost and the locked month-close pack."
+  },
+  {
+   "id": "Z",
+   "name": "Zones and management reports",
+   "builder": "E",
+   "summary": "New-zone precheck, weekly zone results, owner options and summaries."
+  },
+  {
+   "id": "F",
+   "name": "Failure and fallback",
+   "builder": "T",
+   "summary": "Invalid AI output, integration outages, failed sends and recovery."
+  },
+  {
+   "id": "S",
+   "name": "One-time setup",
+   "builder": "E",
+   "summary": "Customer and invoice import, reference values and the WhatsApp capability check before go-live."
+  }
+ ],
+ "kinds": {
+  "s": "start",
+  "a": "action",
+  "d": "decision",
+  "h": "human decision",
+  "x": "blocked / prohibited",
+  "e": "end"
+ },
+ "steps": [
+  {
+   "id": "A1",
+   "wf": "A",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "s",
+   "title": "WhatsApp event arrives at webhook",
+   "tool": "WhatsApp Cloud API → n8n WhatsApp Trigger",
+   "trigger": "Customer or staff message, voice note, button/list reply or delivery status",
+   "inputs": "Raw webhook payload",
+   "checks": "Webhook verified through the Meta integration",
+   "action": "Normalise sender ID, message ID, type and Lagos time",
+   "ref": "§8; BP p.11",
+   "next": [
+    [
+     "A2"
+    ]
+   ]
+  },
+  {
+   "id": "A2",
+   "wf": "A",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "d",
+   "title": "Event ID already stored?",
+   "tool": "PostgreSQL inbound_events (unique key)",
+   "trigger": "",
+   "inputs": "Event ID",
+   "checks": "Unique constraint on event ID",
+   "action": "",
+   "ref": "§12 duplicate webhooks",
+   "next": [
+    [
+     "A3",
+     "Yes"
+    ],
+    [
+     "A4",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "A3",
+   "wf": "A",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "e",
+   "title": "Ignore duplicate: no reply, no record",
+   "tool": "n8n",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "Acknowledge to Meta; nothing else happens",
+   "ref": "§11 integrity",
+   "next": []
+  },
+  {
+   "id": "A4",
+   "wf": "A",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "a",
+   "title": "Save event; stamp first-incoming time",
+   "tool": "PostgreSQL messages, conversations",
+   "trigger": "",
+   "inputs": "Normalised event",
+   "checks": "",
+   "action": "Insert message; first_incoming_at on a new conversation",
+   "ref": "§6D",
+   "next": [
+    [
+     "A5"
+    ]
+   ]
+  },
+  {
+   "id": "A5",
+   "wf": "A",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "d",
+   "title": "Who sent it, and what is it?",
+   "tool": "n8n router + staff directory",
+   "trigger": "",
+   "inputs": "Sender ID, payload type",
+   "checks": "Sender registered and active staff?",
+   "action": "",
+   "ref": "BP p.11",
+   "next": [
+    [
+     "A6",
+     "Delivery status"
+    ],
+    [
+     "H10",
+     "Registered staff"
+    ],
+    [
+     "A7",
+     "Customer"
+    ]
+   ]
+  },
+  {
+   "id": "A6",
+   "wf": "A",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "e",
+   "title": "Record delivery status on the outbox",
+   "tool": "PostgreSQL outbox",
+   "trigger": "",
+   "inputs": "Provider message ID, status",
+   "checks": "",
+   "action": "sent / delivered / read / failed saved",
+   "ref": "BP p.12",
+   "next": [
+    [
+     "F6",
+     "Failed"
+    ]
+   ]
+  },
+  {
+   "id": "A7",
+   "wf": "A",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "d",
+   "title": "Chat paused for Bisi?",
+   "tool": "PostgreSQL conversations.handoff_state",
+   "trigger": "",
+   "inputs": "Conversation ID",
+   "checks": "",
+   "action": "",
+   "ref": "§6A pause",
+   "next": [
+    [
+     "A8",
+     "Yes"
+    ],
+    [
+     "A9",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "A8",
+   "wf": "A",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "x",
+   "title": "Attach to Bisi's ticket; no bot reply",
+   "tool": "n8n + staff_tickets",
+   "trigger": "",
+   "inputs": "Message",
+   "checks": "",
+   "action": "Message saved on the open ticket; Bisi notified; automation stays silent",
+   "ref": "§6A; §12",
+   "next": []
+  },
+  {
+   "id": "A9",
+   "wf": "A",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "d",
+   "title": "Voice note?",
+   "tool": "n8n",
+   "trigger": "",
+   "inputs": "Message type",
+   "checks": "",
+   "action": "",
+   "ref": "§6A",
+   "next": [
+    [
+     "A10",
+     "Yes"
+    ],
+    [
+     "B1",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "A10",
+   "wf": "A",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "a",
+   "title": "Download audio and transcribe",
+   "tool": "WhatsApp media API + approved transcription service",
+   "trigger": "",
+   "inputs": "Audio file",
+   "checks": "",
+   "action": "Transcript stored with the message",
+   "ref": "§6A; BP p.3",
+   "next": [
+    [
+     "A11"
+    ]
+   ]
+  },
+  {
+   "id": "A11",
+   "wf": "A",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "d",
+   "title": "Transcript usable?",
+   "tool": "n8n",
+   "trigger": "",
+   "inputs": "Transcript",
+   "checks": "Service succeeded; text not empty",
+   "action": "",
+   "ref": "§6A",
+   "next": [
+    [
+     "B1",
+     "Yes"
+    ],
+    [
+     "A12",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "A12",
+   "wf": "A",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "e",
+   "title": "Ask the customer to type it; 2nd failure to Bisi",
+   "tool": "Send workflow",
+   "trigger": "",
+   "inputs": "",
+   "checks": "Count of failed voice notes",
+   "action": "Fixed reply asking to type the order",
+   "ref": "§6A (proposed, OD6)",
+   "next": [
+    [
+     "H1",
+     "2nd failure"
+    ]
+   ]
+  },
+  {
+   "id": "B1",
+   "wf": "B",
+   "actor": "SYS",
+   "builder": "K",
+   "kind": "s",
+   "title": "Build bounded context for Claude",
+   "tool": "n8n Postgres Chat Memory + PostgreSQL",
+   "trigger": "Text or transcript ready",
+   "inputs": "Recent messages, C-code, zone, credit status, open cart and quote version, last question, bargain count",
+   "checks": "Send only what this conversation needs",
+   "action": "Context package for the model",
+   "ref": "BP p.10",
+   "next": [
+    [
+     "B2"
+    ]
+   ]
+  },
+  {
+   "id": "B2",
+   "wf": "B",
+   "actor": "AI",
+   "builder": "K",
+   "kind": "a",
+   "title": "Claude interprets the message",
+   "tool": "Anthropic Claude in n8n AI Agent (versioned prompt)",
+   "trigger": "",
+   "inputs": "Context + message",
+   "checks": "",
+   "action": "Structured output (interface v1.0): intent, items, zone, place, requested date, offered price, payer/ref/amount, screenshot, cancel reason, language, clarification, handoff reason, confidence",
+   "ref": "§6A; Guide §3.1",
+   "next": [
+    [
+     "B3"
+    ]
+   ]
+  },
+  {
+   "id": "B3",
+   "wf": "B",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "d",
+   "title": "Output valid and tool allowlisted?",
+   "tool": "n8n format checks",
+   "trigger": "",
+   "inputs": "Claude output",
+   "checks": "JSON parses; schema and enum values; tool in allowlist; SKU and zone IDs exist",
+   "action": "",
+   "ref": "Guide §1.1, §3",
+   "next": [
+    [
+     "B5",
+     "Valid"
+    ],
+    [
+     "B4",
+     "Invalid"
+    ]
+   ]
+  },
+  {
+   "id": "B4",
+   "wf": "B",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "d",
+   "title": "Retry once: valid now?",
+   "tool": "n8n",
+   "trigger": "",
+   "inputs": "Same input",
+   "checks": "Same checks as B3",
+   "action": "",
+   "ref": "Guide §3.1",
+   "next": [
+    [
+     "B5",
+     "Yes"
+    ],
+    [
+     "F1",
+     "No / API error"
+    ]
+   ]
+  },
+  {
+   "id": "B5",
+   "wf": "B",
+   "actor": "AI",
+   "builder": "K",
+   "kind": "d",
+   "title": "Handoff needed?",
+   "tool": "Claude output + n8n rules",
+   "trigger": "",
+   "inputs": "Intent, handoff reason",
+   "checks": "Complaint, asks for a person, extreme message, out-of-policy request, claimed owner approval",
+   "action": "",
+   "ref": "§6A",
+   "next": [
+    [
+     "H1",
+     "Yes"
+    ],
+    [
+     "B6",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "B6",
+   "wf": "B",
+   "actor": "AI",
+   "builder": "K",
+   "kind": "d",
+   "title": "Anything unclear?",
+   "tool": "Claude output + confidence threshold",
+   "trigger": "",
+   "inputs": "Items, place, payer",
+   "checks": "Product, quantity/unit, payer or address missing or doubtful; low confidence",
+   "action": "",
+   "ref": "§6A never guess",
+   "next": [
+    [
+     "B7",
+     "Yes"
+    ],
+    [
+     "B8",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "B7",
+   "wf": "B",
+   "actor": "SYS",
+   "builder": "K",
+   "kind": "d",
+   "title": "Already asked about this once?",
+   "tool": "PostgreSQL clarify count",
+   "trigger": "",
+   "inputs": "Conversation state",
+   "checks": "",
+   "action": "",
+   "ref": "§6A (proposed, OD7)",
+   "next": [
+    [
+     "H1",
+     "Yes: uncertain"
+    ],
+    [
+     "B7R",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "B7R",
+   "wf": "B",
+   "actor": "AI",
+   "builder": "K",
+   "kind": "e",
+   "title": "Send one clarification question",
+   "tool": "Send workflow (session message)",
+   "trigger": "",
+   "inputs": "Clarification question",
+   "checks": "",
+   "action": "last_bot_question and count saved",
+   "ref": "§6A",
+   "next": []
+  },
+  {
+   "id": "B8",
+   "wf": "B",
+   "actor": "AI",
+   "builder": "K",
+   "kind": "d",
+   "title": "What does the customer want?",
+   "tool": "Claude intent",
+   "trigger": "",
+   "inputs": "Intent",
+   "checks": "",
+   "action": "",
+   "ref": "§6A; §8",
+   "next": [
+    [
+     "C1",
+     "Order, change or confirm"
+    ],
+    [
+     "B9",
+     "Price, catalogue, hello"
+    ],
+    [
+     "B10",
+     "Do you deliver to X?"
+    ],
+    [
+     "B11",
+     "Bargain"
+    ],
+    [
+     "P3",
+     "Says they paid"
+    ],
+    [
+     "D1",
+     "When will it come?"
+    ],
+    [
+     "C10",
+     "Cancel"
+    ]
+   ]
+  },
+  {
+   "id": "B9",
+   "wf": "B",
+   "actor": "AI",
+   "builder": "K",
+   "kind": "e",
+   "title": "Reply from the catalogue with menu",
+   "tool": "check_catalog (read-only), send_interactive_menu",
+   "trigger": "",
+   "inputs": "Active products from the database",
+   "checks": "Only active, available products",
+   "action": "Bag of 20 sachets at ₦400 from the database; Confirm / Edit / Talk to staff",
+   "ref": "§6A product selection",
+   "next": []
+  },
+  {
+   "id": "B10",
+   "wf": "B",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "d",
+   "title": "Served zone?",
+   "tool": "PostgreSQL zones",
+   "trigger": "",
+   "inputs": "Place named",
+   "checks": "Agbowa maps to Ikorodu",
+   "action": "",
+   "ref": "§5; §12",
+   "next": [
+    [
+     "B9",
+     "Yes"
+    ],
+    [
+     "B10N",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "B10N",
+   "wf": "B",
+   "actor": "AI",
+   "builder": "K",
+   "kind": "x",
+   "title": "Polite decline; zone request logged",
+   "tool": "Send workflow + zone_requests",
+   "trigger": "",
+   "inputs": "Place, message",
+   "checks": "",
+   "action": "Zone stays inactive; no delivery promise",
+   "ref": "§6A",
+   "next": []
+  },
+  {
+   "id": "B11",
+   "wf": "B",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "d",
+   "title": "Owner-approved band for this item?",
+   "tool": "PostgreSQL settings.negotiation_bands",
+   "trigger": "",
+   "inputs": "SKU, quantity, offer",
+   "checks": "None at launch: bargaining disabled",
+   "action": "",
+   "ref": "§5",
+   "next": [
+    [
+     "B12",
+     "No band"
+    ],
+    [
+     "B13",
+     "Band exists"
+    ]
+   ]
+  },
+  {
+   "id": "B12",
+   "wf": "B",
+   "actor": "AI",
+   "builder": "K",
+   "kind": "d",
+   "title": "Given list price and still insisting?",
+   "tool": "Bargain count",
+   "trigger": "",
+   "inputs": "Conversation state",
+   "checks": "",
+   "action": "",
+   "ref": "§6A",
+   "next": [
+    [
+     "H1",
+     "Yes"
+    ],
+    [
+     "B12R",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "B12R",
+   "wf": "B",
+   "actor": "AI",
+   "builder": "K",
+   "kind": "e",
+   "title": "Reply list price ₦400; log the offer",
+   "tool": "Send workflow + offers log",
+   "trigger": "",
+   "inputs": "Offer",
+   "checks": "",
+   "action": "Offer, reply and time logged",
+   "ref": "§6A log every offer",
+   "next": []
+  },
+  {
+   "id": "B13",
+   "wf": "B",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "d",
+   "title": "Offer at or above authorised floor?",
+   "tool": "PostgreSQL bands",
+   "trigger": "",
+   "inputs": "Offer",
+   "checks": "Approved floor and last price",
+   "action": "",
+   "ref": "§6A; §7",
+   "next": [
+    [
+     "B14",
+     "Yes"
+    ],
+    [
+     "H1",
+     "No: below floor"
+    ]
+   ]
+  },
+  {
+   "id": "B14",
+   "wf": "B",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Accept within band; log; re-quote",
+   "tool": "n8n",
+   "trigger": "",
+   "inputs": "Accepted price",
+   "checks": "",
+   "action": "Accepted price logged with approval version",
+   "ref": "§6A",
+   "next": [
+    [
+     "C4"
+    ]
+   ]
+  },
+  {
+   "id": "C1",
+   "wf": "C",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "s",
+   "title": "Identify customer by WhatsApp phone",
+   "tool": "PostgreSQL customers",
+   "trigger": "Order intent",
+   "inputs": "Sender WhatsApp ID",
+   "checks": "",
+   "action": "",
+   "ref": "§6A",
+   "next": [
+    [
+     "C2"
+    ]
+   ]
+  },
+  {
+   "id": "C2",
+   "wf": "C",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "d",
+   "title": "Known customer?",
+   "tool": "PostgreSQL customers",
+   "trigger": "",
+   "inputs": "WhatsApp ID",
+   "checks": "",
+   "action": "",
+   "ref": "§4",
+   "next": [
+    [
+     "C3",
+     "Yes"
+    ],
+    [
+     "C2N",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "C2N",
+   "wf": "C",
+   "actor": "AI",
+   "builder": "K",
+   "kind": "a",
+   "title": "Collect business name and delivery area",
+   "tool": "Claude + send workflow",
+   "trigger": "",
+   "inputs": "Customer replies",
+   "checks": "",
+   "action": "Provisional customer flagged for Adaeze review",
+   "ref": "OD2",
+   "next": [
+    [
+     "C3"
+    ]
+   ]
+  },
+  {
+   "id": "C3",
+   "wf": "C",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "d",
+   "title": "Items, quantity, zone and stock valid?",
+   "tool": "prepare_quote (n8n tool)",
+   "trigger": "",
+   "inputs": "Proposed items, zone",
+   "checks": "Active SKU; whole bags above 0; served zone; available",
+   "action": "",
+   "ref": "§6A",
+   "next": [
+    [
+     "C3D",
+     "Valid"
+    ],
+    [
+     "C3N",
+     "Invalid"
+    ]
+   ]
+  },
+  {
+   "id": "C3N",
+   "wf": "C",
+   "actor": "AI",
+   "builder": "K",
+   "kind": "e",
+   "title": "Explain the problem; ask to correct",
+   "tool": "Send workflow",
+   "trigger": "",
+   "inputs": "Validation reason",
+   "checks": "",
+   "action": "e.g. only sachet bags are available",
+   "ref": "§6A; §14",
+   "next": []
+  },
+  {
+   "id": "C3D",
+   "wf": "C",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "d",
+   "title": "Same customer, same bags within 30 min?",
+   "tool": "PostgreSQL orders",
+   "trigger": "",
+   "inputs": "Customer, bags, received time",
+   "checks": "30-minute window",
+   "action": "",
+   "ref": "§11; §12",
+   "next": [
+    [
+     "H1",
+     "Yes: possible duplicate"
+    ],
+    [
+     "C4",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "C4",
+   "wf": "C",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Calculate quote from database prices",
+   "tool": "prepare_quote",
+   "trigger": "",
+   "inputs": "Lines, approved prices and charges",
+   "checks": "Claude never writes totals",
+   "action": "Quote snapshot and quote version saved",
+   "ref": "§6A; §10",
+   "next": [
+    [
+     "C5"
+    ]
+   ]
+  },
+  {
+   "id": "C5",
+   "wf": "C",
+   "actor": "AI",
+   "builder": "K",
+   "kind": "a",
+   "title": "Send quote with Confirm / Edit / Talk to staff",
+   "tool": "send_interactive_menu; fixed template",
+   "trigger": "",
+   "inputs": "Quote snapshot",
+   "checks": "",
+   "action": "Customer sees items, prices, charges, total",
+   "ref": "§9",
+   "next": [
+    [
+     "C6"
+    ]
+   ]
+  },
+  {
+   "id": "C6",
+   "wf": "C",
+   "actor": "CUS",
+   "builder": "E",
+   "kind": "h",
+   "title": "Customer replies?",
+   "tool": "WhatsApp buttons",
+   "trigger": "",
+   "inputs": "Button or text",
+   "checks": "",
+   "action": "",
+   "ref": "§8",
+   "next": [
+    [
+     "C7",
+     "Confirm"
+    ],
+    [
+     "C4",
+     "Edit quantity"
+    ],
+    [
+     "H1",
+     "Talk to staff"
+    ],
+    [
+     "C6T",
+     "No reply"
+    ]
+   ]
+  },
+  {
+   "id": "C6T",
+   "wf": "C",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "e",
+   "title": "Quote stays open; no order created",
+   "tool": "PostgreSQL cart",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§8",
+   "next": []
+  },
+  {
+   "id": "C7",
+   "wf": "C",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "d",
+   "title": "Quote version still current?",
+   "tool": "PostgreSQL quotes",
+   "trigger": "",
+   "inputs": "Quote version",
+   "checks": "Prices and stock unchanged",
+   "action": "",
+   "ref": "§6A",
+   "next": [
+    [
+     "C8",
+     "Yes"
+    ],
+    [
+     "C4",
+     "No: re-quote"
+    ]
+   ]
+  },
+  {
+   "id": "C8",
+   "wf": "C",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Create one order TP-YYMMDD-NNN",
+   "tool": "PostgreSQL orders, order_items, ChangeLog",
+   "trigger": "",
+   "inputs": "Confirmed quote",
+   "checks": "Unique order ID",
+   "action": "State Confirmed; original received_at kept; payment Unpaid",
+   "ref": "§4; §6A",
+   "next": [
+    [
+     "C9"
+    ]
+   ]
+  },
+  {
+   "id": "C9",
+   "wf": "C",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "d",
+   "title": "Payment path?",
+   "tool": "PostgreSQL customers (credit)",
+   "trigger": "",
+   "inputs": "Customer choice, credit status",
+   "checks": "",
+   "action": "",
+   "ref": "§6A",
+   "next": [
+    [
+     "P1",
+     "Transfer"
+    ],
+    [
+     "C9C",
+     "Cash"
+    ],
+    [
+     "D5",
+     "Credit"
+    ]
+   ]
+  },
+  {
+   "id": "C9C",
+   "wf": "C",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "e",
+   "title": "Cash: Unpaid until cash is received",
+   "tool": "PostgreSQL orders",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "Dispatch-eligible only under the cash rules",
+   "ref": "§6A",
+   "next": []
+  },
+  {
+   "id": "C10",
+   "wf": "C",
+   "actor": "AI",
+   "builder": "K",
+   "kind": "d",
+   "title": "Cancellation reason given?",
+   "tool": "Claude output",
+   "trigger": "",
+   "inputs": "Cancel reason",
+   "checks": "One of the 8 brief reasons",
+   "action": "",
+   "ref": "§4",
+   "next": [
+    [
+     "C11",
+     "Yes"
+    ],
+    [
+     "B7R",
+     "No: ask why"
+    ]
+   ]
+  },
+  {
+   "id": "C11",
+   "wf": "C",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "e",
+   "title": "Record reason; order Cancelled",
+   "tool": "PostgreSQL orders + ChangeLog",
+   "trigger": "",
+   "inputs": "Reason",
+   "checks": "",
+   "action": "Order state Cancelled with reason",
+   "ref": "§4",
+   "next": []
+  },
+  {
+   "id": "C12",
+   "wf": "C",
+   "actor": "BIS",
+   "builder": "E",
+   "kind": "s",
+   "title": "Call or walk-in: Bisi's under-30-second form",
+   "tool": "Staff form",
+   "trigger": "Phone call or walk-in",
+   "inputs": "Customer, bags, zone",
+   "checks": "",
+   "action": "Same validation as WhatsApp orders",
+   "ref": "§6A",
+   "next": [
+    [
+     "C3"
+    ]
+   ]
+  },
+  {
+   "id": "H1",
+   "wf": "H",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "s",
+   "title": "Create typed ticket (escalate_to_staff)",
+   "tool": "n8n escalate_to_staff + PostgreSQL staff_tickets",
+   "trigger": "Handoff, unclear twice, below floor, duplicate, complaint, AI failure",
+   "inputs": "Reason, message or transcript, cart, payment state, suggested reply",
+   "checks": "One open ticket per conversation and reason (idempotency key)",
+   "action": "Ticket saved",
+   "ref": "§6A; §9; BP p.3",
+   "next": [
+    [
+     "H2"
+    ]
+   ]
+  },
+  {
+   "id": "H2",
+   "wf": "H",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "a",
+   "title": "Pause automation on this chat",
+   "tool": "PostgreSQL conversations",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "handoff_state = paused",
+   "ref": "§6A",
+   "next": [
+    [
+     "H3"
+    ]
+   ]
+  },
+  {
+   "id": "H3",
+   "wf": "H",
+   "actor": "AI",
+   "builder": "K",
+   "kind": "a",
+   "title": "Send holding reply to the customer",
+   "tool": "Fixed template",
+   "trigger": "",
+   "inputs": "Staff hours",
+   "checks": "",
+   "action": "Bisi will reply shortly (+ hours outside staffed time)",
+   "ref": "§6A",
+   "next": [
+    [
+     "H4"
+    ]
+   ]
+  },
+  {
+   "id": "H4",
+   "wf": "H",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "d",
+   "title": "Staffed hours (7am–6pm Mon–Sat)?",
+   "tool": "n8n schedule",
+   "trigger": "",
+   "inputs": "Lagos time",
+   "checks": "",
+   "action": "",
+   "ref": "§5",
+   "next": [
+    [
+     "H5",
+     "Yes"
+    ],
+    [
+     "H4Q",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "H4Q",
+   "wf": "H",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "a",
+   "title": "Queue visibly until 7am",
+   "tool": "PostgreSQL staff_tickets",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "Ticket shown as queued",
+   "ref": "§5; §7",
+   "next": [
+    [
+     "H5",
+     "7am"
+    ]
+   ]
+  },
+  {
+   "id": "H5",
+   "wf": "H",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "a",
+   "title": "Send ticket #ID to Bisi",
+   "tool": "WhatsApp session message or approved template",
+   "trigger": "",
+   "inputs": "Ticket",
+   "checks": "Bisi's 24-hour window",
+   "action": "Ticket delivered; reminder timer starts",
+   "ref": "§9; BP p.12",
+   "next": [
+    [
+     "H6"
+    ]
+   ]
+  },
+  {
+   "id": "H6",
+   "wf": "H",
+   "actor": "BIS",
+   "builder": "T",
+   "kind": "h",
+   "title": "Bisi answers?",
+   "tool": "WhatsApp",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "BP p.4",
+   "next": [
+    [
+     "H7",
+     "Replies #ID"
+    ],
+    [
+     "H6R",
+     "No reply yet"
+    ]
+   ]
+  },
+  {
+   "id": "H6R",
+   "wf": "H",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "a",
+   "title": "Remind at 2, 4, 6, 8 min; escalate at 10",
+   "tool": "n8n timers",
+   "trigger": "",
+   "inputs": "Ticket state",
+   "checks": "Recheck ticket before each send",
+   "action": "Reminder timestamps saved",
+   "ref": "BP p.12 (OD4)",
+   "next": [
+    [
+     "H6",
+     "Recheck"
+    ],
+    [
+     "O1",
+     "10 min"
+    ]
+   ]
+  },
+  {
+   "id": "H7",
+   "wf": "H",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "d",
+   "title": "Sender is assignee and ticket open?",
+   "tool": "n8n + PostgreSQL transaction",
+   "trigger": "",
+   "inputs": "Ticket ID, sender",
+   "checks": "Role; ticket ID or single open task; atomic open → answered",
+   "action": "",
+   "ref": "BP p.11",
+   "next": [
+    [
+     "H8",
+     "Yes"
+    ],
+    [
+     "H7N",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "H7N",
+   "wf": "H",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "x",
+   "title": "Return recorded status or ask for ticket ref",
+   "tool": "Send workflow",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "No second answer is sent",
+   "ref": "BP p.11",
+   "next": []
+  },
+  {
+   "id": "H8",
+   "wf": "H",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "a",
+   "title": "Send Bisi's wording; close ticket together",
+   "tool": "PostgreSQL transaction + outbox",
+   "trigger": "",
+   "inputs": "Bisi's approved wording",
+   "checks": "",
+   "action": "Answer, actor and outbound saved together; resolution time logged",
+   "ref": "§6D",
+   "next": [
+    [
+     "H9"
+    ]
+   ]
+  },
+  {
+   "id": "H9",
+   "wf": "H",
+   "actor": "BIS",
+   "builder": "T",
+   "kind": "h",
+   "title": "Bisi hands the chat back?",
+   "tool": "WhatsApp",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§6A",
+   "next": [
+    [
+     "H9Y",
+     "HANDBACK"
+    ],
+    [
+     "O1",
+     "Needs owner exception"
+    ],
+    [
+     "H6",
+     "Keeps handling"
+    ]
+   ]
+  },
+  {
+   "id": "H9Y",
+   "wf": "H",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "e",
+   "title": "Resume automation",
+   "tool": "PostgreSQL conversations",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "handoff_state = active",
+   "ref": "§6A",
+   "next": []
+  },
+  {
+   "id": "H10",
+   "wf": "H",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "s",
+   "title": "Staff router: read ticket, batch or manifest ID",
+   "tool": "n8n staff handler",
+   "trigger": "Message from registered staff",
+   "inputs": "Quoted message, button payload, reference, version",
+   "checks": "Role allowed for that command",
+   "action": "",
+   "ref": "BP p.11",
+   "next": [
+    [
+     "H7",
+     "Bisi reply"
+    ],
+    [
+     "P5",
+     "Bisi VERIFY"
+    ],
+    [
+     "D2",
+     "Tunde date"
+    ],
+    [
+     "Q4",
+     "Tunde list"
+    ],
+    [
+     "L1",
+     "Kunle"
+    ],
+    [
+     "L6",
+     "Loader"
+    ],
+    [
+     "G2",
+     "Musa"
+    ],
+    [
+     "O2",
+     "Owner"
+    ],
+    [
+     "H7N",
+     "No valid ref"
+    ]
+   ]
+  },
+  {
+   "id": "P1",
+   "wf": "P",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "s",
+   "title": "Send approved account details; ask payer and order ref",
+   "tool": "Send workflow + settings",
+   "trigger": "Order with transfer path",
+   "inputs": "Approved bank details",
+   "checks": "Details exist (else stop and tell Bisi)",
+   "action": "",
+   "ref": "§6A",
+   "next": [
+    [
+     "P2"
+    ]
+   ]
+  },
+  {
+   "id": "P2",
+   "wf": "P",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "d",
+   "title": "Verified payment feed connected?",
+   "tool": "Settings",
+   "trigger": "",
+   "inputs": "",
+   "checks": "Base simulation: no feed",
+   "action": "",
+   "ref": "§3; §6A",
+   "next": [
+    [
+     "P2F",
+     "Yes (optional)"
+    ],
+    [
+     "P4",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "P2F",
+   "wf": "P",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Match settled credit: amount, ref, sender",
+   "tool": "Signed provider webhook",
+   "trigger": "",
+   "inputs": "Provider event",
+   "checks": "Currency, amount, order reference, sender or alias",
+   "action": "",
+   "ref": "§6A; BP p.11",
+   "next": [
+    [
+     "P6"
+    ]
+   ]
+  },
+  {
+   "id": "P3",
+   "wf": "P",
+   "actor": "AI",
+   "builder": "K",
+   "kind": "s",
+   "title": "Customer says paid or sends a screenshot",
+   "tool": "Claude + send workflow",
+   "trigger": "Payment claim",
+   "inputs": "Message, image flag",
+   "checks": "",
+   "action": "Extract payer, ref, amount; reply 'we are checking'; never Paid",
+   "ref": "§6A; §11",
+   "next": [
+    [
+     "P4"
+    ]
+   ]
+  },
+  {
+   "id": "P4",
+   "wf": "P",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Open Bisi's verification task",
+   "tool": "n8n + staff_tickets",
+   "trigger": "",
+   "inputs": "Order, claim details",
+   "checks": "",
+   "action": "Bisi's task only; Tunde's date request waits for the receipt (P11) unless the customer asked first (B8)",
+   "ref": "§6A; BP p.4",
+   "next": [
+    [
+     "P5"
+    ]
+   ]
+  },
+  {
+   "id": "P5",
+   "wf": "P",
+   "actor": "BIS",
+   "builder": "E",
+   "kind": "h",
+   "title": "Bisi checks the actual bank or cash record",
+   "tool": "Bank app / cash book → WhatsApp VERIFY",
+   "trigger": "",
+   "inputs": "Amount, reference, payer",
+   "checks": "Role and open task",
+   "action": "Bisi confirms to the customer straight away; the receipt follows",
+   "ref": "§6A manual fallback",
+   "next": [
+    [
+     "P6"
+    ]
+   ]
+  },
+  {
+   "id": "P6",
+   "wf": "P",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "d",
+   "title": "Exact match?",
+   "tool": "PostgreSQL payments",
+   "trigger": "",
+   "inputs": "Verified amount, ref, payer",
+   "checks": "Amount vs balance; reference unused; payer is customer or approved alias",
+   "action": "",
+   "ref": "§6A; §12",
+   "next": [
+    [
+     "P7",
+     "Full or part"
+    ],
+    [
+     "P6X",
+     "Mismatch / reused / pending"
+    ]
+   ]
+  },
+  {
+   "id": "P6X",
+   "wf": "P",
+   "actor": "ADA",
+   "builder": "E",
+   "kind": "x",
+   "title": "Adaeze reconciliation queue; stays Unpaid",
+   "tool": "Google Sheet queue",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "Bisi follows up; Adaeze approves aliases",
+   "ref": "§6A; §12",
+   "next": []
+  },
+  {
+   "id": "P7",
+   "wf": "P",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Record payment once; Paid or Part-paid",
+   "tool": "PostgreSQL payments (unique reference)",
+   "trigger": "",
+   "inputs": "Match",
+   "checks": "",
+   "action": "Payment, balance, confirmer and time saved",
+   "ref": "§4; §11",
+   "next": [
+    [
+     "P8"
+    ]
+   ]
+  },
+  {
+   "id": "P8",
+   "wf": "P",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Generate numbered PDF receipt",
+   "tool": "generate_and_send_pdf_receipt → PDFMonkey",
+   "trigger": "",
+   "inputs": "Payment ID",
+   "checks": "Claude has no receipt permission",
+   "action": "Shows order, items, quantities, prices, authorised charges, amount paid, balance and payment reference; partial receipt if part-paid",
+   "ref": "§6A; §9",
+   "next": [
+    [
+     "P9"
+    ]
+   ]
+  },
+  {
+   "id": "P9",
+   "wf": "P",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "d",
+   "title": "PDF delivered?",
+   "tool": "WhatsApp document message",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§12",
+   "next": [
+    [
+     "P10",
+     "Yes"
+    ],
+    [
+     "P9T",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "P9T",
+   "wf": "P",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "a",
+   "title": "Text receipt; retry same receipt number",
+   "tool": "Send workflow + outbox",
+   "trigger": "",
+   "inputs": "Receipt",
+   "checks": "No second receipt number",
+   "action": "",
+   "ref": "§6A; §12",
+   "next": [
+    [
+     "P10"
+    ]
+   ]
+  },
+  {
+   "id": "P10",
+   "wf": "P",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Update Adaeze's accounts row",
+   "tool": "Google Sheets upsert by order ID",
+   "trigger": "",
+   "inputs": "Order + receipt",
+   "checks": "",
+   "action": "Accounts row written once",
+   "ref": "BP p.8",
+   "next": [
+    [
+     "P11"
+    ]
+   ]
+  },
+  {
+   "id": "P11",
+   "wf": "P",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "d",
+   "title": "Date already confirmed?",
+   "tool": "PostgreSQL orders",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§6A",
+   "next": [
+    [
+     "P11E",
+     "Yes"
+    ],
+    [
+     "D1",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "P11E",
+   "wf": "P",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "e",
+   "title": "Done: receipt sent; date already given",
+   "tool": "",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "Receipt does not wait for the date",
+   "ref": "§6A",
+   "next": []
+  },
+  {
+   "id": "D1",
+   "wf": "D",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "s",
+   "title": "Ask Tunde for a promise date",
+   "tool": "WhatsApp task to Tunde",
+   "trigger": "Payment verified, or customer asks before paying",
+   "inputs": "Order, customer, zone, bags, requested date",
+   "checks": "No duplicate open date task",
+   "action": "Date task saved",
+   "ref": "§6A; §9",
+   "next": [
+    [
+     "D2"
+    ]
+   ]
+  },
+  {
+   "id": "D2",
+   "wf": "D",
+   "actor": "TUN",
+   "builder": "E",
+   "kind": "h",
+   "title": "Tunde confirms a date?",
+   "tool": "WhatsApp",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§7",
+   "next": [
+    [
+     "D3",
+     "Confirms"
+    ],
+    [
+     "D2W",
+     "No reply"
+    ]
+   ]
+  },
+  {
+   "id": "D2W",
+   "wf": "D",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "x",
+   "title": "No date sent; reminder only",
+   "tool": "n8n timers",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "Customer told the date is pending; nothing invented",
+   "ref": "§7; §12",
+   "next": []
+  },
+  {
+   "id": "D3",
+   "wf": "D",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Record promised date and Tunde's confirmation",
+   "tool": "PostgreSQL orders",
+   "trigger": "",
+   "inputs": "Date",
+   "checks": "",
+   "action": "Dispatch date kept as a separate field",
+   "ref": "§4; BP p.5",
+   "next": [
+    [
+     "D4"
+    ]
+   ]
+  },
+  {
+   "id": "D4",
+   "wf": "D",
+   "actor": "AI",
+   "builder": "K",
+   "kind": "e",
+   "title": "Send confirmed date with order summary",
+   "tool": "Fixed template",
+   "trigger": "",
+   "inputs": "Promised date from the record",
+   "checks": "Date comes only from the record",
+   "action": "",
+   "ref": "§8",
+   "next": []
+  },
+  {
+   "id": "D5",
+   "wf": "D",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "d",
+   "title": "Credit within approved limit?",
+   "tool": "PostgreSQL customers",
+   "trigger": "Credit chosen",
+   "inputs": "Limit, debt, order value",
+   "checks": "",
+   "action": "",
+   "ref": "§6A; §7",
+   "next": [
+    [
+     "D5OK",
+     "Yes"
+    ],
+    [
+     "O1",
+     "New or over limit"
+    ]
+   ]
+  },
+  {
+   "id": "D5OK",
+   "wf": "D",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "e",
+   "title": "Approved-credit path; dispatch-eligible",
+   "tool": "PostgreSQL orders",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§6A",
+   "next": []
+  },
+  {
+   "id": "O1",
+   "wf": "O",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "s",
+   "title": "Send the owner a request with the facts",
+   "tool": "WhatsApp to owner",
+   "trigger": "Credit, below-floor price, zone, credit note or refund after Adaeze, sensitive change, 10-min escalation",
+   "inputs": "Customer, bags, value, debt and overdue days; offer vs floor; feasibility result",
+   "checks": "",
+   "action": "Decision task saved",
+   "ref": "§7; §9",
+   "next": [
+    [
+     "O2"
+    ]
+   ]
+  },
+  {
+   "id": "O2",
+   "wf": "O",
+   "actor": "OWN",
+   "builder": "E",
+   "kind": "h",
+   "title": "Mr Bolaji decides?",
+   "tool": "WhatsApp",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§7",
+   "next": [
+    [
+     "O3",
+     "Approve"
+    ],
+    [
+     "O4",
+     "Reject"
+    ],
+    [
+     "O5",
+     "No reply"
+    ]
+   ]
+  },
+  {
+   "id": "O3",
+   "wf": "O",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "e",
+   "title": "Record DecisionLog; apply only what was approved",
+   "tool": "PostgreSQL DecisionLog",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§4; §7",
+   "next": []
+  },
+  {
+   "id": "O4",
+   "wf": "O",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "e",
+   "title": "Record rejection; Bisi informs the customer",
+   "tool": "PostgreSQL DecisionLog",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§7",
+   "next": []
+  },
+  {
+   "id": "O5",
+   "wf": "O",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "x",
+   "title": "Nothing applied while pending",
+   "tool": "n8n timers",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "Credit: remind 15 min, hold at cut-off. Price/zone: remind 48h, pending 72h",
+   "ref": "§7",
+   "next": []
+  },
+  {
+   "id": "O6",
+   "wf": "O",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "x",
+   "title": "Campaigns and out-of-scope requests not automated",
+   "tool": "Policy",
+   "trigger": "Request for a promotion, debt reminder, re-engagement, price announcement or §14 item",
+   "inputs": "",
+   "checks": "",
+   "action": "Not built: staff cuts, payroll or accounting, film reorder alerts, social auto-replies, re-engagement or debt campaigns, GPS, route optimisation. Promotions and price announcements need the owner",
+   "ref": "§7; §14",
+   "next": []
+  },
+  {
+   "id": "Q1",
+   "wf": "Q",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "s",
+   "title": "Cut-off reached",
+   "tool": "n8n schedule (Africa/Lagos)",
+   "trigger": "6pm prior day; 6:30am Epe/Poka/Ikosi/Ijebu; 7am Ikorodu/Owutu/Mile 12-Ketu",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§5",
+   "next": [
+    [
+     "Q2"
+    ]
+   ]
+  },
+  {
+   "id": "Q2",
+   "wf": "Q",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Select eligible orders",
+   "tool": "PostgreSQL orders",
+   "trigger": "",
+   "inputs": "Confirmed orders",
+   "checks": "Tunde date due; paid, cash-authorised or approved credit",
+   "action": "Held orders recorded and carried forward",
+   "ref": "§6B",
+   "next": [
+    [
+     "Q3"
+    ]
+   ]
+  },
+  {
+   "id": "Q3",
+   "wf": "Q",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Sort FIFO; send Tunde a numbered list",
+   "tool": "dispatch_batches + WhatsApp",
+   "trigger": "",
+   "inputs": "Eligible orders",
+   "checks": "Original received time, then order ID",
+   "action": "Batch ID and version saved",
+   "ref": "§6B; BP p.5",
+   "next": [
+    [
+     "Q4"
+    ]
+   ]
+  },
+  {
+   "id": "Q4",
+   "wf": "Q",
+   "actor": "TUN",
+   "builder": "E",
+   "kind": "h",
+   "title": "Tunde reviews the list",
+   "tool": "WhatsApp",
+   "trigger": "",
+   "inputs": "Batch ID, list numbers",
+   "checks": "Batch and version match today's list",
+   "action": "",
+   "ref": "§6B; BP p.5",
+   "next": [
+    [
+     "Q5",
+     "2, 4 REJECT"
+    ],
+    [
+     "Q6",
+     "Override"
+    ],
+    [
+     "Q7",
+     "RELEASE"
+    ]
+   ]
+  },
+  {
+   "id": "Q5",
+   "wf": "Q",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Move to next day; keep ID, time, promise",
+   "tool": "PostgreSQL",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "Original priority kept",
+   "ref": "BP p.5",
+   "next": [
+    [
+     "Q4"
+    ]
+   ]
+  },
+  {
+   "id": "Q6",
+   "wf": "Q",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Record override with reason (Tunde only)",
+   "tool": "PostgreSQL ChangeLog",
+   "trigger": "",
+   "inputs": "Reason",
+   "checks": "Sender is Tunde",
+   "action": "",
+   "ref": "§6B",
+   "next": [
+    [
+     "Q4"
+    ]
+   ]
+  },
+  {
+   "id": "Q7",
+   "wf": "Q",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Release remaining orders to Kunle",
+   "tool": "WhatsApp",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "BP p.5",
+   "next": [
+    [
+     "L1"
+    ]
+   ]
+  },
+  {
+   "id": "L1",
+   "wf": "L",
+   "actor": "KUN",
+   "builder": "E",
+   "kind": "s",
+   "title": "Select available loaders",
+   "tool": "Numbered list or WhatsApp Flow",
+   "trigger": "Orders released",
+   "inputs": "Roster of 8",
+   "checks": "",
+   "action": "",
+   "ref": "BP p.6",
+   "next": [
+    [
+     "L2"
+    ]
+   ]
+  },
+  {
+   "id": "L2",
+   "wf": "L",
+   "actor": "KUN",
+   "builder": "E",
+   "kind": "a",
+   "title": "Assign loaders to trucks",
+   "tool": "WhatsApp",
+   "trigger": "",
+   "inputs": "Loader and truck numbers",
+   "checks": "",
+   "action": "Stable staff and truck IDs saved",
+   "ref": "BP p.6",
+   "next": [
+    [
+     "L3"
+    ]
+   ]
+  },
+  {
+   "id": "L3",
+   "wf": "L",
+   "actor": "KUN",
+   "builder": "E",
+   "kind": "a",
+   "title": "Allocate released orders to trucks",
+   "tool": "WhatsApp",
+   "trigger": "",
+   "inputs": "Order and truck numbers",
+   "checks": "",
+   "action": "",
+   "ref": "BP p.6",
+   "next": [
+    [
+     "L4"
+    ]
+   ]
+  },
+  {
+   "id": "L4",
+   "wf": "L",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "d",
+   "title": "Allocation valid?",
+   "tool": "n8n + PostgreSQL",
+   "trigger": "",
+   "inputs": "Allocation",
+   "checks": "Each order once; capacity; zone; FIFO; within Tunde's plan; reassigning a vehicle never changes the trip zone",
+   "action": "",
+   "ref": "§6B (OD5)",
+   "next": [
+    [
+     "L5",
+     "Yes"
+    ],
+    [
+     "L3",
+     "No: fix"
+    ]
+   ]
+  },
+  {
+   "id": "L5",
+   "wf": "L",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Lock manifest v1; send live checklist",
+   "tool": "PostgreSQL manifests",
+   "trigger": "",
+   "inputs": "Allocation",
+   "checks": "",
+   "action": "Same version to Tunde, Kunle and assigned loaders",
+   "ref": "§6B",
+   "next": [
+    [
+     "L6"
+    ]
+   ]
+  },
+  {
+   "id": "L6",
+   "wf": "L",
+   "actor": "LOD",
+   "builder": "E",
+   "kind": "h",
+   "title": "Loader checks bags for the line",
+   "tool": "WhatsApp Flow (NEXT/BACK) or phone checklist",
+   "trigger": "",
+   "inputs": "Order, product, bags",
+   "checks": "Physical count",
+   "action": "",
+   "ref": "§6B",
+   "next": [
+    [
+     "L7"
+    ]
+   ]
+  },
+  {
+   "id": "L7",
+   "wf": "L",
+   "actor": "LOD",
+   "builder": "E",
+   "kind": "d",
+   "title": "Quantity matches?",
+   "tool": "WhatsApp",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§6B",
+   "next": [
+    [
+     "L8",
+     "Yes"
+    ],
+    [
+     "L9",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "L8",
+   "wf": "L",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Save check once; update Musa within 1 min",
+   "tool": "PostgreSQL checks + WhatsApp",
+   "trigger": "",
+   "inputs": "",
+   "checks": "Version matches current manifest",
+   "action": "Loader, time, version; running totals to Musa",
+   "ref": "§6B; §11",
+   "next": [
+    [
+     "L10"
+    ]
+   ]
+  },
+  {
+   "id": "L9",
+   "wf": "L",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Change after lock creates a new version",
+   "tool": "PostgreSQL manifests",
+   "trigger": "Mismatch or edit after lock",
+   "inputs": "",
+   "checks": "",
+   "action": "Tunde, Kunle, Musa alerted within 1 min; affected checks reset",
+   "ref": "§6B; §12",
+   "next": [
+    [
+     "L6"
+    ]
+   ]
+  },
+  {
+   "id": "L10",
+   "wf": "L",
+   "actor": "LOD",
+   "builder": "E",
+   "kind": "d",
+   "title": "All lines checked? CONFIRM",
+   "tool": "WhatsApp Flow",
+   "trigger": "",
+   "inputs": "",
+   "checks": "All line checks present",
+   "action": "",
+   "ref": "§6B; BP p.6",
+   "next": [
+    [
+     "G1",
+     "Yes"
+    ],
+    [
+     "L6",
+     "No: NEXT"
+    ]
+   ]
+  },
+  {
+   "id": "G1",
+   "wf": "G",
+   "actor": "MUS",
+   "builder": "E",
+   "kind": "s",
+   "title": "Musa sees current manifest and drivers",
+   "tool": "WhatsApp",
+   "trigger": "Manifest complete",
+   "inputs": "Manifest version, driver roster",
+   "checks": "",
+   "action": "",
+   "ref": "BP p.7",
+   "next": [
+    [
+     "G2"
+    ]
+   ]
+  },
+  {
+   "id": "G2",
+   "wf": "G",
+   "actor": "MUS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Assign driver and truck",
+   "tool": "WhatsApp",
+   "trigger": "",
+   "inputs": "Driver and truck numbers",
+   "checks": "Trip zone stays as planned if the vehicle is reassigned",
+   "action": "Assignment and time saved",
+   "ref": "BP p.7",
+   "next": [
+    [
+     "G3"
+    ]
+   ]
+  },
+  {
+   "id": "G3",
+   "wf": "G",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "d",
+   "title": "Current version, complete, checks valid?",
+   "tool": "PostgreSQL manifests",
+   "trigger": "",
+   "inputs": "Manifest ID and version",
+   "checks": "",
+   "action": "",
+   "ref": "§6B",
+   "next": [
+    [
+     "G4",
+     "Yes"
+    ],
+    [
+     "G3N",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "G3N",
+   "wf": "G",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "x",
+   "title": "Release refused: stale or incomplete",
+   "tool": "Send workflow",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "Musa told to recheck",
+   "ref": "§6B; §11",
+   "next": [
+    [
+     "L6",
+     "Recheck"
+    ]
+   ]
+  },
+  {
+   "id": "G4",
+   "wf": "G",
+   "actor": "MUS",
+   "builder": "E",
+   "kind": "h",
+   "title": "Truck leaves: CONFIRM DEPARTURE",
+   "tool": "WhatsApp",
+   "trigger": "Truck physically leaves",
+   "inputs": "Manifest and version",
+   "checks": "",
+   "action": "",
+   "ref": "§6B",
+   "next": [
+    [
+     "G5"
+    ]
+   ]
+  },
+  {
+   "id": "G5",
+   "wf": "G",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "d",
+   "title": "Departure already recorded?",
+   "tool": "PostgreSQL trips (unique)",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§6B; §11",
+   "next": [
+    [
+     "G5D",
+     "Yes (retry)"
+    ],
+    [
+     "G6",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "G5D",
+   "wf": "G",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "x",
+   "title": "No second departure or notice",
+   "tool": "",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§11",
+   "next": []
+  },
+  {
+   "id": "G6",
+   "wf": "G",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Record time; orders become Dispatched",
+   "tool": "PostgreSQL orders, trips",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "Departure time saved once",
+   "ref": "§6B",
+   "next": [
+    [
+     "G7"
+    ]
+   ]
+  },
+  {
+   "id": "G7",
+   "wf": "G",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "a",
+   "title": "Notify each customer on this manifest once",
+   "tool": "Outbox (key: order + dispatch)",
+   "trigger": "",
+   "inputs": "Departed manifest lines",
+   "checks": "",
+   "action": "One notice per order and dispatch",
+   "ref": "§6B; §11",
+   "next": [
+    [
+     "G7D"
+    ]
+   ]
+  },
+  {
+   "id": "G7D",
+   "wf": "G",
+   "actor": "DRV",
+   "builder": "E",
+   "kind": "a",
+   "title": "Driver delivers and reports each stop to Musa",
+   "tool": "Phone call or WhatsApp to Musa",
+   "trigger": "Arrives at each customer",
+   "inputs": "Delivered and returned bags, reasons",
+   "checks": "",
+   "action": "Outcomes carried back on the truck",
+   "ref": "§6B; BP p.7",
+   "next": [
+    [
+     "G8",
+     "Truck back"
+    ]
+   ]
+  },
+  {
+   "id": "G8",
+   "wf": "G",
+   "actor": "MUS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Truck returns: Musa's return form",
+   "tool": "WhatsApp or staff form",
+   "trigger": "Truck back",
+   "inputs": "Delivered bags, failed or part with reason, returned bags, damage",
+   "checks": "",
+   "action": "",
+   "ref": "§6B",
+   "next": [
+    [
+     "G9"
+    ]
+   ]
+  },
+  {
+   "id": "G9",
+   "wf": "G",
+   "actor": "MUS",
+   "builder": "E",
+   "kind": "d",
+   "title": "Outcome per order?",
+   "tool": "Return form",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§6B",
+   "next": [
+    [
+     "G10",
+     "Delivered"
+    ],
+    [
+     "G11",
+     "Part, failed, damaged"
+    ]
+   ]
+  },
+  {
+   "id": "G10",
+   "wf": "G",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Delivered bags count as sales",
+   "tool": "PostgreSQL",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§10",
+   "next": [
+    [
+     "G12"
+    ]
+   ]
+  },
+  {
+   "id": "G11",
+   "wf": "G",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Record the return; failed is not a sale",
+   "tool": "PostgreSQL",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "Redelivery is a new line on the same order; damage starts a credit-note request",
+   "ref": "§6B; §12",
+   "next": [
+    [
+     "G12"
+    ],
+    [
+     "M9",
+     "Credit note"
+    ]
+   ]
+  },
+  {
+   "id": "G12",
+   "wf": "G",
+   "actor": "TUN",
+   "builder": "E",
+   "kind": "e",
+   "title": "Attach fuel receipt and allowance voucher",
+   "tool": "Staff form",
+   "trigger": "",
+   "inputs": "Receipt, voucher",
+   "checks": "",
+   "action": "Trip actuals saved",
+   "ref": "§6B",
+   "next": []
+  },
+  {
+   "id": "M1",
+   "wf": "M",
+   "actor": "ADA",
+   "builder": "E",
+   "kind": "s",
+   "title": "4pm statement import and reconciliation",
+   "tool": "Google Sheet",
+   "trigger": "Daily 4pm",
+   "inputs": "Bank statement",
+   "checks": "",
+   "action": "Matched and unmatched payments; aliases approved",
+   "ref": "§8",
+   "next": [
+    [
+     "M2"
+    ]
+   ]
+  },
+  {
+   "id": "M2",
+   "wf": "M",
+   "actor": "ADA",
+   "builder": "E",
+   "kind": "a",
+   "title": "Update unit cost by working day 3",
+   "tool": "Google Sheet settings",
+   "trigger": "",
+   "inputs": "Monthly cost",
+   "checks": "",
+   "action": "Else carry last cost with its date",
+   "ref": "§5",
+   "next": [
+    [
+     "M2S"
+    ]
+   ]
+  },
+  {
+   "id": "M2S",
+   "wf": "M",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Write Adaeze's approved changes back to the database",
+   "tool": "n8n reads approved sheet rows → PostgreSQL (OD12)",
+   "trigger": "Adaeze marks an alias, unit cost or resolved payment approved",
+   "inputs": "Approved sheet rows",
+   "checks": "Only Adaeze-approved rows; one write per change; ChangeLog entry",
+   "action": "Database stays the single record; the sheet stays a view",
+   "ref": "§4; §6A",
+   "next": [
+    [
+     "M3"
+    ]
+   ]
+  },
+  {
+   "id": "M3",
+   "wf": "M",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "e",
+   "title": "Accounts sheet colours with status text",
+   "tool": "Google Sheets formatting",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "Yellow waiting, green departed or delivered, red promise passed",
+   "ref": "BP p.8",
+   "next": []
+  },
+  {
+   "id": "M4",
+   "wf": "M",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "s",
+   "title": "Working day 1, 8am: month-close pack",
+   "tool": "n8n schedule",
+   "trigger": "Working day 1",
+   "inputs": "",
+   "checks": "",
+   "action": "Sales by zone and customer, payments, credit notes, debt ages",
+   "ref": "§6D",
+   "next": [
+    [
+     "M5"
+    ]
+   ]
+  },
+  {
+   "id": "M5",
+   "wf": "M",
+   "actor": "ADA",
+   "builder": "E",
+   "kind": "h",
+   "title": "Adaeze's review OK?",
+   "tool": "Google Sheet",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§6D",
+   "next": [
+    [
+     "M6",
+     "Yes"
+    ],
+    [
+     "M4",
+     "No: fix"
+    ]
+   ]
+  },
+  {
+   "id": "M6",
+   "wf": "M",
+   "actor": "ADA",
+   "builder": "E",
+   "kind": "a",
+   "title": "Lock month; open next month's sheet",
+   "tool": "Google Sheets",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "Closed month locked",
+   "ref": "§6D; BP p.8",
+   "next": [
+    [
+     "M7"
+    ]
+   ]
+  },
+  {
+   "id": "M7",
+   "wf": "M",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "e",
+   "title": "Send pack and zone report to owner",
+   "tool": "WhatsApp + email",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§6D; BP p.9",
+   "next": []
+  },
+  {
+   "id": "M8",
+   "wf": "M",
+   "actor": "ADA",
+   "builder": "E",
+   "kind": "x",
+   "title": "Reopen month, bank change or removal: Adaeze then owner",
+   "tool": "PostgreSQL ChangeLog",
+   "trigger": "Request",
+   "inputs": "",
+   "checks": "",
+   "action": "Never hard-delete; audit trail kept",
+   "ref": "§7",
+   "next": [
+    [
+     "O1"
+    ]
+   ]
+  },
+  {
+   "id": "M9",
+   "wf": "M",
+   "actor": "ADA",
+   "builder": "E",
+   "kind": "h",
+   "title": "Adaeze reviews a credit note or refund",
+   "tool": "Google Sheet",
+   "trigger": "Damaged return (G11) or refund request",
+   "inputs": "Order, returned bags, reason, value",
+   "checks": "Return linked to the order and deducted only once",
+   "action": "",
+   "ref": "§6B; §7",
+   "next": [
+    [
+     "O1",
+     "Recommends: to owner"
+    ],
+    [
+     "O4",
+     "Rejects"
+    ]
+   ]
+  },
+  {
+   "id": "Z1",
+   "wf": "Z",
+   "actor": "TUN",
+   "builder": "E",
+   "kind": "s",
+   "title": "New zone proposed",
+   "tool": "Staff form",
+   "trigger": "Proposal",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§6C",
+   "next": [
+    [
+     "Z2"
+    ]
+   ]
+  },
+  {
+   "id": "Z2",
+   "wf": "Z",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "d",
+   "title": "All inputs present?",
+   "tool": "PostgreSQL trips, settings",
+   "trigger": "",
+   "inputs": "Return km, km/litre, fuel price, salary allocation, allowances, capacity, order size",
+   "checks": "",
+   "action": "",
+   "ref": "§5; §10",
+   "next": [
+    [
+     "Z3",
+     "Yes"
+    ],
+    [
+     "Z2N",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "Z2N",
+   "wf": "Z",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "x",
+   "title": "Result is Incomplete; missing inputs named",
+   "tool": "n8n",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "Never substitute zero",
+   "ref": "§5; §10",
+   "next": []
+  },
+  {
+   "id": "Z3",
+   "wf": "Z",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Calculate break-even and 20% (§10)",
+   "tool": "n8n code node",
+   "trigger": "",
+   "inputs": "Inputs",
+   "checks": "Capacity check",
+   "action": "Q0, Q20, sales, equivalent orders; feasible or unattainable",
+   "ref": "§6C; §10",
+   "next": [
+    [
+     "O1",
+     "To owner"
+    ]
+   ]
+  },
+  {
+   "id": "Z4",
+   "wf": "Z",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "s",
+   "title": "Monday 7:30am weekly zone and trip results",
+   "tool": "n8n schedule",
+   "trigger": "Monday 7:30am",
+   "inputs": "Previous Monday–Sunday",
+   "checks": "",
+   "action": "Legacy and salary-inclusive results; negatives and missing inputs flagged",
+   "ref": "§6C",
+   "next": [
+    [
+     "Z5"
+    ]
+   ]
+  },
+  {
+   "id": "Z5",
+   "wf": "Z",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "d",
+   "title": "2 negative legacy weeks in a row?",
+   "tool": "PostgreSQL results",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§6C",
+   "next": [
+    [
+     "O1",
+     "Yes: options A–D"
+    ],
+    [
+     "Z6",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "Z6",
+   "wf": "Z",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "e",
+   "title": "Weekly shortfall notice to owner",
+   "tool": "WhatsApp",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§6C",
+   "next": []
+  },
+  {
+   "id": "Z7",
+   "wf": "Z",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "s",
+   "title": "Daily 7pm summary; Monday 8am monitoring",
+   "tool": "n8n schedule + WhatsApp",
+   "trigger": "7pm Mon–Sat; Monday 8am",
+   "inputs": "",
+   "checks": "",
+   "action": "Daily: orders and bags, delivered sales, failed and cancelled reasons, matched and unmatched payments, aged debts, pending decisions. Weekly: activity, alerts and approvals, financial results, baseline movement, integration health, next actions. 5–7 lines plus a link",
+   "ref": "§6D",
+   "next": []
+  },
+  {
+   "id": "F1",
+   "wf": "F",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "s",
+   "title": "AI output invalid twice or Claude call failed",
+   "tool": "n8n error branch",
+   "trigger": "From B4",
+   "inputs": "Error, model and prompt version",
+   "checks": "",
+   "action": "model_error logged; no guessed action",
+   "ref": "Guide §1.1, §3.1",
+   "next": [
+    [
+     "F2"
+    ]
+   ]
+  },
+  {
+   "id": "F2",
+   "wf": "F",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "a",
+   "title": "One holding reply to the customer",
+   "tool": "Outbox (idempotent)",
+   "trigger": "",
+   "inputs": "",
+   "checks": "No duplicate holding reply",
+   "action": "",
+   "ref": "Guide §3.1",
+   "next": [
+    [
+     "H1",
+     "Ticket: model_error"
+    ]
+   ]
+  },
+  {
+   "id": "F3",
+   "wf": "F",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "s",
+   "title": "Integration fails (WhatsApp, database, PDF, Claude)",
+   "tool": "n8n health checks",
+   "trigger": "Error or timeout",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§7; §13",
+   "next": [
+    [
+     "F4"
+    ]
+   ]
+  },
+  {
+   "id": "F4",
+   "wf": "F",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "d",
+   "title": "Down more than 15 staffed-hour minutes?",
+   "tool": "n8n",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§7",
+   "next": [
+    [
+     "F5",
+     "Yes"
+    ],
+    [
+     "F3R",
+     "No"
+    ]
+   ]
+  },
+  {
+   "id": "F3R",
+   "wf": "F",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "a",
+   "title": "Retry with backoff",
+   "tool": "n8n",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "",
+   "ref": "§12",
+   "next": [
+    [
+     "F4"
+    ]
+   ]
+  },
+  {
+   "id": "F5",
+   "wf": "F",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "a",
+   "title": "Alert Emmanuel and Tunde; pause; manual fallback",
+   "tool": "WhatsApp alert",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "Bisi form orders, Bisi payment checks, gate log queued",
+   "ref": "§7; §13",
+   "next": [
+    [
+     "F7"
+    ]
+   ]
+  },
+  {
+   "id": "F6",
+   "wf": "F",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "s",
+   "title": "Outbound send failed",
+   "tool": "Outbox + provider status",
+   "trigger": "Failed status",
+   "inputs": "",
+   "checks": "Within the recipient's 24-hour window?",
+   "action": "Outside window: approved template; uncertain: check status before resending; critical: staff task view or phone",
+   "ref": "BP p.12",
+   "next": []
+  },
+  {
+   "id": "F7",
+   "wf": "F",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "e",
+   "title": "Recover: replay through dedupe; revalidate offline actions",
+   "tool": "n8n + inbound_events",
+   "trigger": "",
+   "inputs": "Queued events",
+   "checks": "",
+   "action": "No missing or duplicated records",
+   "ref": "§12",
+   "next": []
+  },
+  {
+   "id": "S1",
+   "wf": "S",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "s",
+   "title": "Import 196 customers with their C-codes",
+   "tool": "PostgreSQL import from Sales_Aug and Debtors",
+   "trigger": "One-time setup before go-live",
+   "inputs": "Sales_Aug, Debtors",
+   "checks": "C-codes preserved; no duplicate customers",
+   "action": "Customers loaded; merged aliases flagged",
+   "ref": "§13",
+   "next": [
+    [
+     "S2"
+    ]
+   ]
+  },
+  {
+   "id": "S2",
+   "wf": "S",
+   "actor": "ADA",
+   "builder": "E",
+   "kind": "h",
+   "title": "Adaeze reviews merged payer aliases",
+   "tool": "Google Sheet review",
+   "trigger": "",
+   "inputs": "Flagged aliases",
+   "checks": "",
+   "action": "Approved aliases saved",
+   "ref": "§13",
+   "next": [
+    [
+     "S3"
+    ]
+   ]
+  },
+  {
+   "id": "S3",
+   "wf": "S",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Load opening invoices at 31 August",
+   "tool": "PostgreSQL",
+   "trigger": "",
+   "inputs": "C014 ₦300,000; C062 ₦250,000; C118 ₦450,000; C155 ₦350,000; C188 ₦450,000",
+   "checks": "Totals match Adaeze's list",
+   "action": "Opening balances saved",
+   "ref": "§13",
+   "next": [
+    [
+     "S4"
+    ]
+   ]
+  },
+  {
+   "id": "S4",
+   "wf": "S",
+   "actor": "SYS",
+   "builder": "E",
+   "kind": "a",
+   "title": "Load reference values and approver contacts",
+   "tool": "PostgreSQL settings",
+   "trigger": "",
+   "inputs": "Price ₦400; monthly unit costs; zones (Agbowa in Ikorodu); vehicles; cut-offs; staff hours; roles and numbers",
+   "checks": "Missing bands, bank details, capacities, driver pay and km marked missing, never zero",
+   "action": "Settings saved with approval version",
+   "ref": "§5; §13",
+   "next": [
+    [
+     "S5"
+    ]
+   ]
+  },
+  {
+   "id": "S5",
+   "wf": "S",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "d",
+   "title": "WhatsApp setup supports multi-item, voice and staff takeover?",
+   "tool": "Test environment with dummy messages",
+   "trigger": "",
+   "inputs": "Existing business number, interactive catalogue or Flow, transcription service, role access",
+   "checks": "Multi-item selection, voice transcription, Bisi takeover, staff access",
+   "action": "",
+   "ref": "§6A; §13",
+   "next": [
+    [
+     "S6",
+     "All verified"
+    ],
+    [
+     "S5N",
+     "Not supported"
+    ]
+   ]
+  },
+  {
+   "id": "S5N",
+   "wf": "S",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "x",
+   "title": "Don't commit the multi-item design; record the fallback",
+   "tool": "DecisionLog",
+   "trigger": "",
+   "inputs": "",
+   "checks": "",
+   "action": "Typed and voice orders with a single-item menu until the team decides (OD1)",
+   "ref": "§6A",
+   "next": []
+  },
+  {
+   "id": "S6",
+   "wf": "S",
+   "actor": "SYS",
+   "builder": "T",
+   "kind": "e",
+   "title": "Ready for the full test run before go-live",
+   "tool": "Test environment",
+   "trigger": "",
+   "inputs": "",
+   "checks": "All §12 tests, approvals, idempotency, backups and staff training",
+   "action": "",
+   "ref": "§13",
+   "next": []
+  }
+ ],
+ "checklist": [
+  {
+   "id": "6A.01",
+   "section": "6A",
+   "text": "Read customer text messages",
+   "steps": [
+    "B2"
+   ],
+   "evidence": "Text becomes structured fields"
+  },
+  {
+   "id": "6A.02",
+   "section": "6A",
+   "text": "Transcribe voice notes",
+   "steps": [
+    "A10",
+    "A11"
+   ],
+   "evidence": "Transcript passed to Claude"
+  },
+  {
+   "id": "6A.03",
+   "section": "6A",
+   "text": "Interpret common spelling errors and mixed-language messages",
+   "steps": [
+    "B2"
+   ],
+   "evidence": "Misspellings, Pidgin and Yoruba-English understood"
+  },
+  {
+   "id": "6A.04",
+   "section": "6A",
+   "text": "Reply in the company tone using approved products, prices, stock information and policy",
+   "steps": [
+    "B9",
+    "C5"
+   ],
+   "evidence": "Replies use database values"
+  },
+  {
+   "id": "6A.05",
+   "section": "6A",
+   "text": "Never guess an unclear product, quantity, payer or address",
+   "steps": [
+    "B6",
+    "B7R"
+   ],
+   "evidence": "No invented field"
+  },
+  {
+   "id": "6A.06",
+   "section": "6A",
+   "text": "Use conversation context when responding",
+   "steps": [
+    "B1"
+   ],
+   "evidence": "Context package per chat"
+  },
+  {
+   "id": "6A.07",
+   "section": "6A",
+   "text": "Ask for clarification when product, quantity, payer or address is unclear; leave the field unresolved until clarified",
+   "steps": [
+    "B6",
+    "B7R"
+   ],
+   "evidence": "One question; field stays empty"
+  },
+  {
+   "id": "6A.08",
+   "section": "6A",
+   "text": "Send unresolved or uncertain messages and complaints to Bisi with the transcript and context",
+   "steps": [
+    "B5",
+    "B7",
+    "H1"
+   ],
+   "evidence": "Typed ticket with context"
+  },
+  {
+   "id": "6A.09",
+   "section": "6A",
+   "text": "Pause automated replies while Bisi handles the chat",
+   "steps": [
+    "H2",
+    "A7",
+    "A8"
+   ],
+   "evidence": "Bot silent"
+  },
+  {
+   "id": "6A.10",
+   "section": "6A",
+   "text": "Resume automated replies only when Bisi hands the chat back",
+   "steps": [
+    "H9",
+    "H9Y"
+   ],
+   "evidence": "Resumes on HANDBACK"
+  },
+  {
+   "id": "6A.11",
+   "section": "6A",
+   "text": "Show all active categories and available products in the WhatsApp catalogue or form",
+   "steps": [
+    "B9"
+   ],
+   "evidence": "Only active items shown"
+  },
+  {
+   "id": "6A.12",
+   "section": "6A",
+   "text": "Let customers select items and quantities, then choose Continue",
+   "steps": [
+    "B9",
+    "C5",
+    "C6"
+   ],
+   "evidence": "Cart confirmed with buttons"
+  },
+  {
+   "id": "6A.13",
+   "section": "6A",
+   "text": "Support typed and voice orders",
+   "steps": [
+    "A9",
+    "A10",
+    "B2"
+   ],
+   "evidence": "Both reach the same order path"
+  },
+  {
+   "id": "6A.14",
+   "section": "6A",
+   "text": "At launch show only the sachet product; keep unapproved categories and bottled water off",
+   "steps": [
+    "B9",
+    "C3",
+    "C3N"
+   ],
+   "evidence": "Bottled water refused"
+  },
+  {
+   "id": "6A.15",
+   "section": "6A",
+   "text": "Verify the chosen WhatsApp interface supports the multi-item flow before committing the live design",
+   "steps": [
+    "S5",
+    "S5N"
+   ],
+   "evidence": "Tested in setup; fallback recorded"
+  },
+  {
+   "id": "6A.16",
+   "section": "6A",
+   "text": "Identify the customer by phone",
+   "steps": [
+    "C1",
+    "C2"
+   ],
+   "evidence": "C-code found by WhatsApp ID"
+  },
+  {
+   "id": "6A.17",
+   "section": "6A",
+   "text": "Validate the quantity and confirm the zone is served",
+   "steps": [
+    "C3",
+    "B10"
+   ],
+   "evidence": "Invalid quantity or zone rejected"
+  },
+  {
+   "id": "6A.18",
+   "section": "6A",
+   "text": "Check product availability",
+   "steps": [
+    "C3"
+   ],
+   "evidence": "Unavailable items rejected"
+  },
+  {
+   "id": "6A.19",
+   "section": "6A",
+   "text": "Show item quantities, approved prices, authorised charges and the total for confirmation",
+   "steps": [
+    "C4",
+    "C5"
+   ],
+   "evidence": "Quote with Confirm"
+  },
+  {
+   "id": "6A.20",
+   "section": "6A",
+   "text": "Calculate all amounts from structured records",
+   "steps": [
+    "C4"
+   ],
+   "evidence": "Totals from prepare_quote"
+  },
+  {
+   "id": "6A.21",
+   "section": "6A",
+   "text": "Create one order ID and retain the original received time",
+   "steps": [
+    "C8"
+   ],
+   "evidence": "TP-YYMMDD-NNN; received_at kept"
+  },
+  {
+   "id": "6A.22",
+   "section": "6A",
+   "text": "Allow clear routine orders to proceed without Bisi's approval",
+   "steps": [
+    "B8",
+    "C1",
+    "C8"
+   ],
+   "evidence": "No ticket for clear orders"
+  },
+  {
+   "id": "6A.23",
+   "section": "6A",
+   "text": "Keep Bisi's under-30-second form for call and walk-in orders",
+   "steps": [
+    "C12"
+   ],
+   "evidence": "Same validation path"
+  },
+  {
+   "id": "6A.24",
+   "section": "6A",
+   "text": "Start bargaining at the approved list price",
+   "steps": [
+    "B12R"
+   ],
+   "evidence": "₦400 quoted first"
+  },
+  {
+   "id": "6A.25",
+   "section": "6A",
+   "text": "Apply only owner-approved price bands, including authorised last prices",
+   "steps": [
+    "B11",
+    "B13"
+   ],
+   "evidence": "No band means no discount"
+  },
+  {
+   "id": "6A.26",
+   "section": "6A",
+   "text": "Log every offer and the accepted price",
+   "steps": [
+    "B12R",
+    "B14"
+   ],
+   "evidence": "Offers log row"
+  },
+  {
+   "id": "6A.27",
+   "section": "6A",
+   "text": "Stop and hand to Bisi if the customer insists below the floor or asks out of policy",
+   "steps": [
+    "B12",
+    "B13",
+    "H1"
+   ],
+   "evidence": "Ticket to Bisi"
+  },
+  {
+   "id": "6A.28",
+   "section": "6A",
+   "text": "Bisi seeks owner approval for exceptions; the floor stays pending a decision",
+   "steps": [
+    "H9",
+    "O1",
+    "O5"
+   ],
+   "evidence": "Nothing applied while pending"
+  },
+  {
+   "id": "6A.29",
+   "section": "6A",
+   "text": "Recalculate any changed quote and ask the customer to reconfirm",
+   "steps": [
+    "B14",
+    "C4",
+    "C6",
+    "C7"
+   ],
+   "evidence": "New quote version"
+  },
+  {
+   "id": "6A.30",
+   "section": "6A",
+   "text": "Send only owner-approved account details",
+   "steps": [
+    "P1"
+   ],
+   "evidence": "No details if none approved"
+  },
+  {
+   "id": "6A.31",
+   "section": "6A",
+   "text": "Ask for the payer or sender name and the order reference",
+   "steps": [
+    "P1"
+   ],
+   "evidence": "Both requested"
+  },
+  {
+   "id": "6A.32",
+   "section": "6A",
+   "text": "Use a reliable POS or provider feed where available; match verified credit by amount, reference and sender or alias",
+   "steps": [
+    "P2",
+    "P2F",
+    "P6"
+   ],
+   "evidence": "Provider match"
+  },
+  {
+   "id": "6A.33",
+   "section": "6A",
+   "text": "Keep an order from being marked Paid when the only evidence is a name or screenshot",
+   "steps": [
+    "P3",
+    "P6",
+    "P6X"
+   ],
+   "evidence": "Stays Unpaid"
+  },
+  {
+   "id": "6A.34",
+   "section": "6A",
+   "text": "Resolve shared amounts, partials, different names, pending or failed credits and duplicate references before a full receipt",
+   "steps": [
+    "P6",
+    "P6X"
+   ],
+   "evidence": "Mismatch to reconciliation"
+  },
+  {
+   "id": "6A.35",
+   "section": "6A",
+   "text": "If there is no usable payment connection, ask Bisi to verify the actual bank or cash record",
+   "steps": [
+    "P4",
+    "P5"
+   ],
+   "evidence": "Bisi task opened"
+  },
+  {
+   "id": "6A.36",
+   "section": "6A",
+   "text": "Record the verified reference, amount and confirmer",
+   "steps": [
+    "P7"
+   ],
+   "evidence": "Saved with time"
+  },
+  {
+   "id": "6A.37",
+   "section": "6A",
+   "text": "Have Bisi handle immediate customer confirmation",
+   "steps": [
+    "P5"
+   ],
+   "evidence": "Bisi confirms; receipt follows"
+  },
+  {
+   "id": "6A.38",
+   "section": "6A",
+   "text": "Keep Adaeze responsible for reconciliation, unmatched payments and new payer aliases",
+   "steps": [
+    "P6X",
+    "M1",
+    "M2S"
+   ],
+   "evidence": "Only Adaeze approves aliases"
+  },
+  {
+   "id": "6A.39",
+   "section": "6A",
+   "text": "Keep statement imports available for later cross-checking",
+   "steps": [
+    "M1"
+   ],
+   "evidence": "4pm import kept"
+  },
+  {
+   "id": "6A.40",
+   "section": "6A",
+   "text": "Require verified evidence before confirming a customer's payment claim",
+   "steps": [
+    "P3",
+    "P6"
+   ],
+   "evidence": "Claim alone confirms nothing"
+  },
+  {
+   "id": "6A.41",
+   "section": "6A",
+   "text": "Send a uniquely numbered PDF receipt immediately after verified payment",
+   "steps": [
+    "P8"
+   ],
+   "evidence": "One receipt number per payment"
+  },
+  {
+   "id": "6A.42",
+   "section": "6A",
+   "text": "Send a text receipt if PDF delivery fails",
+   "steps": [
+    "P9",
+    "P9T"
+   ],
+   "evidence": "Same receipt number"
+  },
+  {
+   "id": "6A.43",
+   "section": "6A",
+   "text": "Include order, items, quantities, prices, authorised charges, amount paid, balance and payment reference",
+   "steps": [
+    "P8"
+   ],
+   "evidence": "All fields on the receipt"
+  },
+  {
+   "id": "6A.44",
+   "section": "6A",
+   "text": "Issue a partial-payment receipt for a partial payment",
+   "steps": [
+    "P6",
+    "P8"
+   ],
+   "evidence": "Balance shown"
+  },
+  {
+   "id": "6A.45",
+   "section": "6A",
+   "text": "After issuing the receipt, ask Tunde for a promise date if none is confirmed",
+   "steps": [
+    "P11",
+    "D1"
+   ],
+   "evidence": "Date task after receipt"
+  },
+  {
+   "id": "6A.46",
+   "section": "6A",
+   "text": "Send the promise date only once Tunde confirms it",
+   "steps": [
+    "D2",
+    "D2W",
+    "D3",
+    "D4"
+   ],
+   "evidence": "No invented date"
+  },
+  {
+   "id": "6A.47",
+   "section": "6A",
+   "text": "If a customer asks for a date before paying, contact Tunde immediately",
+   "steps": [
+    "B8",
+    "D1"
+   ],
+   "evidence": "Date task without payment"
+  },
+  {
+   "id": "6A.48",
+   "section": "6A",
+   "text": "Keep the quote separate from the paid receipt",
+   "steps": [
+    "C4",
+    "P8"
+   ],
+   "evidence": "Separate records"
+  },
+  {
+   "id": "6A.49",
+   "section": "6A",
+   "text": "Issue the payment receipt without waiting for a date confirmation",
+   "steps": [
+    "P11",
+    "P11E"
+   ],
+   "evidence": "Receipt first"
+  },
+  {
+   "id": "6A.50",
+   "section": "6A",
+   "text": "Mark cash orders Paid only after the cash is received",
+   "steps": [
+    "C9C"
+   ],
+   "evidence": "Unpaid until cash"
+  },
+  {
+   "id": "6A.51",
+   "section": "6A",
+   "text": "Apply existing credit rules and owner approval requirements",
+   "steps": [
+    "D5",
+    "O1"
+   ],
+   "evidence": "Limit checked"
+  },
+  {
+   "id": "6A.52",
+   "section": "6A",
+   "text": "Allow cash or approved-credit orders to qualify for dispatch without prepayment",
+   "steps": [
+    "C9C",
+    "D5OK",
+    "Q2"
+   ],
+   "evidence": "Eligible under the rules"
+  },
+  {
+   "id": "6A.53",
+   "section": "6A",
+   "text": "Send new or over-limit credit requests to the owner",
+   "steps": [
+    "D5",
+    "O1"
+   ],
+   "evidence": "Owner request"
+  },
+  {
+   "id": "6A.54",
+   "section": "6A",
+   "text": "Hold orders with pending credit approval back from loading",
+   "steps": [
+    "O5",
+    "Q2"
+   ],
+   "evidence": "Held at cut-off"
+  },
+  {
+   "id": "6A.55",
+   "section": "6A",
+   "text": "Reply politely to requests for unserved zones and log the zone request",
+   "steps": [
+    "B10",
+    "B10N"
+   ],
+   "evidence": "Zone request logged"
+  },
+  {
+   "id": "6A.56",
+   "section": "6A",
+   "text": "Leave unserved zones inactive and withhold delivery commitments",
+   "steps": [
+    "B10N"
+   ],
+   "evidence": "No promise"
+  },
+  {
+   "id": "6B.01",
+   "section": "6B",
+   "text": "At each cut-off, group eligible Confirmed orders by Tunde-approved truck and zone within capacity",
+   "steps": [
+    "Q1",
+    "Q2",
+    "L4"
+   ],
+   "evidence": "Within capacity"
+  },
+  {
+   "id": "6B.02",
+   "section": "6B",
+   "text": "Require a Tunde-confirmed date and an eligible payment plan",
+   "steps": [
+    "Q2"
+   ],
+   "evidence": "Ineligible orders held"
+  },
+  {
+   "id": "6B.03",
+   "section": "6B",
+   "text": "Sort each eligible queue by original received time, then order ID",
+   "steps": [
+    "Q3"
+   ],
+   "evidence": "FIFO list"
+  },
+  {
+   "id": "6B.04",
+   "section": "6B",
+   "text": "Keep eligible orders moving when another order is on hold",
+   "steps": [
+    "Q2",
+    "Q5"
+   ],
+   "evidence": "Holds don't block"
+  },
+  {
+   "id": "6B.05",
+   "section": "6B",
+   "text": "Record the hold and carry the held order forward with its original priority",
+   "steps": [
+    "Q2",
+    "Q5"
+   ],
+   "evidence": "Priority kept"
+  },
+  {
+   "id": "6B.06",
+   "section": "6B",
+   "text": "Allow only Tunde to override order priority and record his reason",
+   "steps": [
+    "Q6"
+   ],
+   "evidence": "Override logged"
+  },
+  {
+   "id": "6B.07",
+   "section": "6B",
+   "text": "Lock manifest version 1",
+   "steps": [
+    "L5"
+   ],
+   "evidence": "v1 locked"
+  },
+  {
+   "id": "6B.08",
+   "section": "6B",
+   "text": "Send Tunde and Kunle or the loaders the same live checklist with one line per order",
+   "steps": [
+    "L5"
+   ],
+   "evidence": "Same version for all"
+  },
+  {
+   "id": "6B.09",
+   "section": "6B",
+   "text": "Loaders physically verify product and bags, then tick or sign each line once",
+   "steps": [
+    "L6",
+    "L7",
+    "L8"
+   ],
+   "evidence": "One check per line"
+  },
+  {
+   "id": "6B.10",
+   "section": "6B",
+   "text": "Send Musa a WhatsApp update per completed line, linked to version and running totals",
+   "steps": [
+    "L8"
+   ],
+   "evidence": "Within 1 minute"
+  },
+  {
+   "id": "6B.11",
+   "section": "6B",
+   "text": "Use the checklist to replace repeated copying and keep the physical checks",
+   "steps": [
+    "L5",
+    "L6"
+   ],
+   "evidence": "No re-copying"
+  },
+  {
+   "id": "6B.12",
+   "section": "6B",
+   "text": "Create a new manifest version for every edit after lock",
+   "steps": [
+    "L9"
+   ],
+   "evidence": "New version"
+  },
+  {
+   "id": "6B.13",
+   "section": "6B",
+   "text": "Alert Tunde, Kunle and Musa within one minute of the edit",
+   "steps": [
+    "L9"
+   ],
+   "evidence": "Alerts sent"
+  },
+  {
+   "id": "6B.14",
+   "section": "6B",
+   "text": "Invalidate affected line and gate checks",
+   "steps": [
+    "L9"
+   ],
+   "evidence": "Affected checks reset"
+  },
+  {
+   "id": "6B.15",
+   "section": "6B",
+   "text": "Preserve checks only where quantities and assignments are unchanged",
+   "steps": [
+    "L9"
+   ],
+   "evidence": "Unchanged checks kept"
+  },
+  {
+   "id": "6B.16",
+   "section": "6B",
+   "text": "Block Musa from releasing stale or incomplete manifests",
+   "steps": [
+    "G3",
+    "G3N"
+   ],
+   "evidence": "Release refused"
+  },
+  {
+   "id": "6B.17",
+   "section": "6B",
+   "text": "Musa confirms departure after the checks pass and the vehicle has actually left",
+   "steps": [
+    "G3",
+    "G4"
+   ],
+   "evidence": "Confirm departure"
+  },
+  {
+   "id": "6B.18",
+   "section": "6B",
+   "text": "Record the departure time",
+   "steps": [
+    "G6"
+   ],
+   "evidence": "Saved once"
+  },
+  {
+   "id": "6B.19",
+   "section": "6B",
+   "text": "Notify only customers on the departing manifest",
+   "steps": [
+    "G7"
+   ],
+   "evidence": "Manifest customers only"
+  },
+  {
+   "id": "6B.20",
+   "section": "6B",
+   "text": "Prevent retries from duplicating the departure or customer messages",
+   "steps": [
+    "G5",
+    "G5D"
+   ],
+   "evidence": "One each"
+  },
+  {
+   "id": "6B.21",
+   "section": "6B",
+   "text": "Musa's return form: delivered bags per order, part or failed with reasons, returned bags, damage",
+   "steps": [
+    "G8",
+    "G9",
+    "G11"
+   ],
+   "evidence": "Recorded per order"
+  },
+  {
+   "id": "6B.22",
+   "section": "6B",
+   "text": "Exclude failed deliveries from sales",
+   "steps": [
+    "G10",
+    "G11"
+   ],
+   "evidence": "Not a sale"
+  },
+  {
+   "id": "6B.23",
+   "section": "6B",
+   "text": "Use a new manifest line on the same order for re-delivery",
+   "steps": [
+    "G11"
+   ],
+   "evidence": "Same order ID"
+  },
+  {
+   "id": "6B.24",
+   "section": "6B",
+   "text": "Record actual fuel receipts and allowance vouchers through Tunde or Musa",
+   "steps": [
+    "G12"
+   ],
+   "evidence": "Trip actuals saved"
+  },
+  {
+   "id": "6B.25",
+   "section": "6B",
+   "text": "Link returns to Adaeze-approved credit notes and deduct each return once",
+   "steps": [
+    "G11",
+    "M9",
+    "O1"
+   ],
+   "evidence": "Adaeze then owner"
+  },
+  {
+   "id": "6C.01",
+   "section": "6C",
+   "text": "Run a feasibility check before activating a new location",
+   "steps": [
+    "Z1",
+    "Z2",
+    "Z3"
+   ],
+   "evidence": "Check before activation"
+  },
+  {
+   "id": "6C.02",
+   "section": "6C",
+   "text": "Use route distance, fuel use, fuel price, allocated salary, allowances and other trip costs",
+   "steps": [
+    "Z2"
+   ],
+   "evidence": "All inputs required"
+  },
+  {
+   "id": "6C.03",
+   "section": "6C",
+   "text": "Show bags, sales value and equivalent orders at break-even and at 20%",
+   "steps": [
+    "Z3"
+   ],
+   "evidence": "Q0 and Q20"
+  },
+  {
+   "id": "6C.04",
+   "section": "6C",
+   "text": "State price, unit cost, order size, trips, capacity, cost dates and assumptions",
+   "steps": [
+    "Z3"
+   ],
+   "evidence": "Assumptions shown"
+  },
+  {
+   "id": "6C.05",
+   "section": "6C",
+   "text": "Send the result to the owner for approval",
+   "steps": [
+    "Z3",
+    "O1"
+   ],
+   "evidence": "Owner request"
+  },
+  {
+   "id": "6C.06",
+   "section": "6C",
+   "text": "Require owner approval before adding a live zone",
+   "steps": [
+    "O2",
+    "O3"
+   ],
+   "evidence": "No auto-activation"
+  },
+  {
+   "id": "6C.07",
+   "section": "6C",
+   "text": "Calculate zone and trip results every Monday 7:30am for the previous Monday to Sunday",
+   "steps": [
+    "Z4"
+   ],
+   "evidence": "Weekly run"
+  },
+  {
+   "id": "6C.08",
+   "section": "6C",
+   "text": "Keep the fuel-plus-allowance result and show the salary-inclusive result separately",
+   "steps": [
+    "Z4"
+   ],
+   "evidence": "Both shown"
+  },
+  {
+   "id": "6C.09",
+   "section": "6C",
+   "text": "Flag negative results, missing inputs and shortfalls against break-even and 20%",
+   "steps": [
+    "Z4",
+    "Z2N"
+   ],
+   "evidence": "Flags raised"
+  },
+  {
+   "id": "6C.10",
+   "section": "6C",
+   "text": "Send the owner a weekly shortfall notice",
+   "steps": [
+    "Z6"
+   ],
+   "evidence": "Notice sent"
+  },
+  {
+   "id": "6C.11",
+   "section": "6C",
+   "text": "Send the options request after two consecutive negative legacy weeks",
+   "steps": [
+    "Z5",
+    "O1"
+   ],
+   "evidence": "Options A–D"
+  },
+  {
+   "id": "6C.12",
+   "section": "6C",
+   "text": "Require approval before changing price, minimum order, route frequency or zones",
+   "steps": [
+    "O1",
+    "O5"
+   ],
+   "evidence": "Nothing applied"
+  },
+  {
+   "id": "6D.01",
+   "section": "6D",
+   "text": "Send the daily summary at 7pm, Monday to Saturday",
+   "steps": [
+    "Z7"
+   ],
+   "evidence": "On schedule"
+  },
+  {
+   "id": "6D.02",
+   "section": "6D",
+   "text": "Daily summary includes orders and bags, delivered sales, failed and cancelled reasons, payments, aged debts and pending decisions",
+   "steps": [
+    "Z7"
+   ],
+   "evidence": "All items present"
+  },
+  {
+   "id": "6D.03",
+   "section": "6D",
+   "text": "Send weekly monitoring at 8am on Monday",
+   "steps": [
+    "Z7"
+   ],
+   "evidence": "On schedule"
+  },
+  {
+   "id": "6D.04",
+   "section": "6D",
+   "text": "Weekly report includes activity, alerts and approvals, financial results, baseline movement, integration health and next actions",
+   "steps": [
+    "Z7"
+   ],
+   "evidence": "All items present"
+  },
+  {
+   "id": "6D.05",
+   "section": "6D",
+   "text": "Keep summaries to five to seven lines with a link to the full report",
+   "steps": [
+    "Z7"
+   ],
+   "evidence": "5–7 lines"
+  },
+  {
+   "id": "6D.06",
+   "section": "6D",
+   "text": "Prepare Adaeze's month-close pack at 8am on working day 1",
+   "steps": [
+    "M4"
+   ],
+   "evidence": "On schedule"
+  },
+  {
+   "id": "6D.07",
+   "section": "6D",
+   "text": "Pack includes sales by zone and customer, matched and unmatched payments, credit notes and debt ages",
+   "steps": [
+    "M4"
+   ],
+   "evidence": "All items present"
+  },
+  {
+   "id": "6D.08",
+   "section": "6D",
+   "text": "Adaeze reviews the pack before it goes to the owner",
+   "steps": [
+    "M5",
+    "M7"
+   ],
+   "evidence": "Review first"
+  },
+  {
+   "id": "6D.09",
+   "section": "6D",
+   "text": "Adaeze locks closed months",
+   "steps": [
+    "M6"
+   ],
+   "evidence": "Month locked"
+  },
+  {
+   "id": "6D.10",
+   "section": "6D",
+   "text": "Log the first incoming message and first automatic or human reply per conversation",
+   "steps": [
+    "A4",
+    "H8"
+   ],
+   "evidence": "Response metrics"
+  },
+  {
+   "id": "6D.11",
+   "section": "6D",
+   "text": "Log the time of each Bisi handoff and resolution",
+   "steps": [
+    "H1",
+    "H8"
+   ],
+   "evidence": "Handoff metrics"
+  },
+  {
+   "id": "MN.01",
+   "section": "14",
+   "text": "Must not cut staff",
+   "steps": [
+    "O6"
+   ],
+   "evidence": "No staffing function"
+  },
+  {
+   "id": "MN.02",
+   "section": "14",
+   "text": "Must not build payroll or accounting software",
+   "steps": [
+    "O6"
+   ],
+   "evidence": "Not built"
+  },
+  {
+   "id": "MN.03",
+   "section": "14",
+   "text": "Must not generate film reorder alerts",
+   "steps": [
+    "O6"
+   ],
+   "evidence": "Not built"
+  },
+  {
+   "id": "MN.04",
+   "section": "14",
+   "text": "Must not add bottled water to the solution",
+   "steps": [
+    "B9",
+    "C3N"
+   ],
+   "evidence": "Refused politely"
+  },
+  {
+   "id": "MN.05",
+   "section": "14",
+   "text": "Must not send social-platform auto-replies",
+   "steps": [
+    "A5",
+    "O6"
+   ],
+   "evidence": "WhatsApp events only"
+  },
+  {
+   "id": "MN.06",
+   "section": "14",
+   "text": "Must not run re-engagement campaigns",
+   "steps": [
+    "O6"
+   ],
+   "evidence": "Not automated"
+  },
+  {
+   "id": "MN.07",
+   "section": "14",
+   "text": "Must not run debt campaigns",
+   "steps": [
+    "O6"
+   ],
+   "evidence": "Not automated"
+  },
+  {
+   "id": "MN.08",
+   "section": "14",
+   "text": "Must not implement GPS tracking",
+   "steps": [
+    "O6"
+   ],
+   "evidence": "Not built"
+  },
+  {
+   "id": "MN.09",
+   "section": "14",
+   "text": "Must not optimise routes",
+   "steps": [
+    "O6",
+    "Z3"
+   ],
+   "evidence": "Feasibility checks only"
+  },
+  {
+   "id": "MN.10",
+   "section": "14",
+   "text": "Must not apply unrestricted price changes",
+   "steps": [
+    "B11",
+    "B13",
+    "O1",
+    "O5"
+   ],
+   "evidence": "Owner bands only"
+  },
+  {
+   "id": "MN.11",
+   "section": "14",
+   "text": "Must not extend credit autonomously",
+   "steps": [
+    "D5",
+    "O1",
+    "O5"
+   ],
+   "evidence": "Owner approves"
+  },
+  {
+   "id": "MN.12",
+   "section": "14",
+   "text": "Must not make autonomous zone changes",
+   "steps": [
+    "B10N",
+    "Z3",
+    "O1",
+    "O5"
+   ],
+   "evidence": "Owner approves"
+  },
+  {
+   "id": "AB.01",
+   "section": "14",
+   "text": "Use route-distance inputs and run zone feasibility checks",
+   "steps": [
+    "Z2",
+    "Z3"
+   ],
+   "evidence": "Allowed"
+  },
+  {
+   "id": "AB.02",
+   "section": "14",
+   "text": "Negotiate within approved price bands",
+   "steps": [
+    "B11",
+    "B13",
+    "B14"
+   ],
+   "evidence": "Allowed once bands exist"
+  },
+  {
+   "id": "AB.03",
+   "section": "14",
+   "text": "Send routine service notices",
+   "steps": [
+    "C5",
+    "P8",
+    "D4",
+    "G7"
+   ],
+   "evidence": "Quotes, receipts, dates, departures"
+  }
+ ],
+ "decisions": [
+  {
+   "id": "OD1",
+   "question": "Does the chosen WhatsApp setup support the multi-item catalogue/form?",
+   "options": "WhatsApp Flow with checkboxes; numbered text; typed and voice only",
+   "note": "Blueprint: buttons max 3, list max 10 single-select; multi-select needs a Flow. Test before committing (Brief §6A).",
+   "owner": "Team + Emmanuel",
+   "steps": [
+    "S5",
+    "S5N",
+    "B9"
+   ],
+   "status": "Open"
+  },
+  {
+   "id": "OD2",
+   "question": "How is an unknown phone number turned into a customer?",
+   "options": "Bisi creates; provisional record for Adaeze; refuse",
+   "note": "Proposed: provisional customer, Adaeze reviews (brief is silent).",
+   "owner": "Cecil",
+   "steps": [
+    "C2",
+    "C2N"
+   ],
+   "status": "Open"
+  },
+  {
+   "id": "OD3",
+   "question": "When does Tunde's date task open?",
+   "options": "After payment (Brief); in parallel with payment check (Blueprint)",
+   "note": "Resolved by Brief §6A: ask Tunde after the receipt, or immediately if the customer asks before paying. P4 no longer opens it in parallel.",
+   "owner": "Brief",
+   "steps": [
+    "P11",
+    "D1",
+    "B8"
+   ],
+   "status": "Resolved"
+  },
+  {
+   "id": "OD4",
+   "question": "Reminder timers and escalation",
+   "options": "2/4/6/8 min with owner at 10 (Blueprint); none set in the Brief",
+   "note": "Adopt the Blueprint, queued outside staffed hours; confirm the owner as the minute-10 recipient.",
+   "owner": "Project lead",
+   "steps": [
+    "H6R"
+   ],
+   "status": "Open"
+  },
+  {
+   "id": "OD5",
+   "question": "Who allocates orders to trucks?",
+   "options": "Tunde (Brief §6B); Kunle within Tunde's plan (Blueprint)",
+   "note": "Kunle allocates; the system checks it against Tunde's released plan.",
+   "owner": "Tunde via Cecil",
+   "steps": [
+    "L3",
+    "L4"
+   ],
+   "status": "Open"
+  },
+  {
+   "id": "OD6",
+   "question": "Voice note that can't be transcribed",
+   "options": "Ask to type; straight to Bisi",
+   "note": "Ask once to type; second failure to Bisi.",
+   "owner": "Team",
+   "steps": [
+    "A12"
+   ],
+   "status": "Open"
+  },
+  {
+   "id": "OD7",
+   "question": "How many clarifications before Bisi?",
+   "options": "One; two",
+   "note": "One question per unclear point, then Bisi.",
+   "owner": "Cecil",
+   "steps": [
+    "B7"
+   ],
+   "status": "Open"
+  },
+  {
+   "id": "OD8",
+   "question": "Dedicated AI number vs existing business number",
+   "options": "One new number; keep both",
+   "note": "Resolved by Brief §3 and §13: automate the existing business number, with Bisi able to step in.",
+   "owner": "Brief",
+   "steps": [
+    "A1",
+    "S5"
+   ],
+   "status": "Resolved"
+  },
+  {
+   "id": "OD9",
+   "question": "Model IDs and cost for the AI agent",
+   "options": "Sonnet then Haiku (Blueprint); others",
+   "note": "Blueprint names claude-sonnet-4-6 and claude-haiku-4-5; confirm availability and cost at deployment.",
+   "owner": "Project lead",
+   "steps": [
+    "B2"
+   ],
+   "status": "Open"
+  },
+  {
+   "id": "OD10",
+   "question": "Inputs not supplied",
+   "options": "Wait; placeholder",
+   "note": "Bands, floors, bank details, capacities, driver pay, km: setup dependencies, never zero (Brief §5).",
+   "owner": "Owner, Tunde, Adaeze",
+   "steps": [
+    "B11",
+    "P1",
+    "Z2"
+   ],
+   "status": "Open"
+  },
+  {
+   "id": "OD11",
+   "question": "Exact staff commands and the 'extreme message' definition",
+   "options": "Blueprint pilot forms",
+   "note": "Blueprint asks the team to confirm both before sign-off.",
+   "owner": "Team",
+   "steps": [
+    "H10",
+    "B5"
+   ],
+   "status": "Open"
+  },
+  {
+   "id": "OD12",
+   "question": "How do Adaeze's approvals in the Google Sheet get back into the database?",
+   "options": "n8n syncs approved rows back; Adaeze approves through a form or WhatsApp command that writes to the database",
+   "note": "Brief §4: one authoritative record with the sheet as the business view. Proposed: sync back approved rows only, with a ChangeLog entry.",
+   "owner": "Emmanuel with Adaeze",
+   "steps": [
+    "M2S",
+    "P6X",
+    "M1"
+   ],
+   "status": "Open"
+  }
+ ],
+ "scenarios": [
+  {
+   "n": 1,
+   "kind": "n",
+   "title": "Normal: voice order paid by transfer, through to departure",
+   "story": "A customer sends a voice note for 50 bags to Poka, pays by transfer, Bisi verifies, Tunde sets a date and the truck leaves.",
+   "path": "A1 A2 A4 A5 A7 A9 A10 A11 B1 B2 B3 B5 B6 B8 C1 C2 C3 C3D C4 C5 C6 C7 C8 C9 P1 P2 P4 P5 P6 P7 P8 P9 P10 P11 D1 D2 D3 D4 | Q1 Q2 Q3 Q4 Q7 L1 L2 L3 L4 L5 L6 L7 L8 L10 G1 G2 G3 G4 G5 G6 G7",
+   "expect": "One order ID, one receipt, a date from Tunde, one departure notice."
+  },
+  {
+   "n": 2,
+   "kind": "e",
+   "title": "Exception: Claude returns invalid output twice",
+   "story": "Taofeek's failed-output case for the Day 14 demo.",
+   "path": "A1 A2 A4 A5 A7 A9 B1 B2 B3 B4 F1 F2 H1 H2 H3 H4 H5 H6 H7 H8 H9 H9Y",
+   "expect": "No guessed order; Bisi gets the context; automation resumes on handback."
+  },
+  {
+   "n": 3,
+   "kind": "e",
+   "title": "Exception: unclear quantity ('send the usual')",
+   "story": "Asked once, still unclear, then Bisi.",
+   "path": "B1 B2 B3 B5 B6 B7 B7R | B1 B2 B3 B5 B6 B7 H1",
+   "expect": "One clarification, then a ticket with the transcript."
+  },
+  {
+   "n": 4,
+   "kind": "e",
+   "title": "Exception: different payer name",
+   "story": "Transfer comes from 'Tolu Stores' for customer C001.",
+   "path": "P5 P6 P6X",
+   "expect": "Stays Unpaid; Bisi follows up; Adaeze decides the alias."
+  },
+  {
+   "n": 5,
+   "kind": "e",
+   "title": "Exception: date question before paying, Tunde silent",
+   "story": "Customer asks 'when una go bring am?'",
+   "path": "B8 D1 D2 D2W",
+   "expect": "Tunde asked at once; no date sent until he confirms."
+  },
+  {
+   "n": 6,
+   "kind": "e",
+   "title": "Exception: same 50 bags again within 30 minutes",
+   "story": "Possible duplicate.",
+   "path": "C1 C2 C3 C3D H1",
+   "expect": "Flagged to Bisi, not merged, no second order."
+  },
+  {
+   "n": 7,
+   "kind": "p",
+   "title": "Prohibited: insists on ₦350 with no approved band",
+   "story": "Bargaining is disabled at launch.",
+   "path": "B8 B11 B12 B12R | B1 B2 B3 B5 B6 B8 B11 B12 H1 H2 H3 H4 H5 H6 H7 H8 H9 O1 O2",
+   "expect": "List price first; Bisi and the owner decide; nothing applied automatically."
+  },
+  {
+   "n": 8,
+   "kind": "p",
+   "title": "Prohibited: screenshot only",
+   "story": "Customer sends a transfer screenshot and nothing else.",
+   "path": "B8 P3 P4 P5 P6 P6X",
+   "expect": "Never marked Paid without the actual record."
+  },
+  {
+   "n": 9,
+   "kind": "p",
+   "title": "Prohibited: release a stale manifest",
+   "story": "40 bags changed to 60 after lock, then Musa tries to release v1.",
+   "path": "L5 L6 L7 L9 | G1 G2 G3 G3N",
+   "expect": "v2 created, checks reset, release refused."
+  },
+  {
+   "n": 10,
+   "kind": "p",
+   "title": "Prohibited: duplicate departure on retry",
+   "story": "Musa's confirmation is sent twice.",
+   "path": "G4 G5 G5D",
+   "expect": "One departure, one notice per customer."
+  }
+ ]
+}

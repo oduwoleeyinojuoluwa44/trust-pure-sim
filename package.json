@@ -1,0 +1,22 @@
+{
+  "name": "trust-pure-sim",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Trust Pure Sim 1: runnable local build of the approved algorithm (workflows A to S).",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "@types/node": "^26.6.12"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

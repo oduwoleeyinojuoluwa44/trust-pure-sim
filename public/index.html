@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trust Pure Sim 1</title>
+<style>
+:root{--bg:#f4f3ef;--panel:#fff;--ink:#1c2430;--mut:#667085;--line:#e3e1da;--acc:#0b6e5f;--acc2:#e7f3f0;--warn:#b54708;--bad:#b42318;--good:#067647;--in:#fff;--out:#dff3ee}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg);height:100vh;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:#b9b6ab}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.sm{padding:2px 8px;font-size:12px}
+input,select,textarea{border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:#fff}
+header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:16px;margin:0 6px 0 0;white-space:nowrap}
+.clock{font-weight:600;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;background:#eef0f3;color:var(--mut)}
+.pill.g{background:#dcfae6;color:var(--good)}.pill.r{background:#fee4e2;color:var(--bad)}.pill.y{background:#fef0c7;color:var(--warn)}
+.grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+label.t{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--mut)}
+main{flex:1;display:grid;grid-template-columns:210px minmax(320px,1fr) minmax(420px,1.25fr);min-height:0}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:8px}
+aside h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:12px 6px 4px}
+.who{display:flex;justify-content:space-between;gap:6px;width:100%;text-align:left;border:0;background:none;padding:6px 8px;border-radius:7px}
+.who[aria-current=true]{background:var(--acc2);font-weight:600}
+.who small{color:var(--mut);font-weight:400}
+#chatcol{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+#chathead{padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line);font-weight:600}
+#chathead small{font-weight:400;color:var(--mut)}
+#chat{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:6px}
+.msg{max-width:82%;padding:7px 10px;border-radius:10px;white-space:pre-wrap;word-break:break-word;border:1px solid var(--line)}
+.msg.in{align-self:flex-end;background:var(--in)}
+.msg.out{align-self:flex-start;background:var(--out);border-color:#c6e6de}
+.msg.fail{background:#fee4e2;border-color:#f4b9b3}
+.msg .meta{display:block;font-size:11px;color:var(--mut);margin-top:3px}
+.msg .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#hints{display:flex;gap:6px;flex-wrap:wrap;padding:8px 14px 0;background:var(--panel);border-top:1px solid var(--line)}
+#hints button{font-size:12px;padding:2px 8px;background:#f8f8f6;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#composer{display:flex;gap:8px;padding:10px 14px;background:var(--panel);align-items:center}
+#composer input[type=text]{flex:1}
+#side{display:flex;flex-direction:column;min-height:0}
+#tabs{display:flex;gap:2px;flex-wrap:wrap;padding:6px 10px 0;background:var(--panel);border-bottom:1px solid var(--line)}
+#tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 9px;color:var(--mut)}
+#tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc);font-weight:600}
+#view{flex:1;overflow:auto;padding:12px 14px}
+h2{font-size:14px;margin:14px 0 6px}h2:first-child{margin-top:0}
+table{border-collapse:collapse;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;font-size:12.5px}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);background:#faf9f6}
+.mut{color:var(--mut)}.mono{font-family:Consolas,monospace}
+.steps{display:flex;flex-wrap:wrap;gap:4px}
+.st{font:12px Consolas,monospace;padding:1px 6px;border-radius:5px;background:#eef0f3;cursor:default}
+.st.x{background:#fee4e2}.st.h{background:#fef0c7}.st.s,.st.e{background:#dcfae6}.st.miss{outline:2px solid var(--bad)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:10px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.note{font-size:12px;color:var(--mut)}
+pre{white-space:pre-wrap;margin:0;font:12px Consolas,monospace}
+#toast{position:fixed;bottom:14px;right:14px;background:#1c2430;color:#fff;padding:8px 12px;border-radius:8px;max-width:520px;display:none;white-space:pre-wrap;font-size:12.5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Trust Pure Sim 1</h1>
+  <div class="grp"><span class="clock" id="clock"></span><span id="staffed" class="pill"></span>
+    <input type="datetime-local" id="setat"><button id="setbtn">Set time</button>
+    <button data-adv="1">+1 min</button><button data-adv="10">+10 min</button><button data-adv="60">+1 h</button><button id="tocut" title="Jump to the next 6:30am cut-off">Next cut-off</button><button id="to7pm">7pm report</button></div>
+  <div class="grp"><label class="t">AI reader <select id="ai"><option value="offline">Offline rules</option><option value="claude">Claude</option></select></label>
+    <button class="sm" id="inv">Next AI output invalid ×2</button>
+    <label class="t"><input type="checkbox" data-flag="transcriptionFail">voice fails</label>
+    <label class="t"><input type="checkbox" data-flag="pdfFail">PDF fails</label>
+    <label class="t"><input type="checkbox" data-flag="whatsappFail">send fails</label>
+    <label class="t"><input type="checkbox" data-flag="paymentFeed">payment feed</label></div>
+  <div class="grp" style="margin-left:auto"><button id="demo" title="Bank details, truck capacity and cost inputs are missing until the owner supplies them. This loads labelled demo values.">Load demo values</button><button id="reset">Reset data</button></div>
+</header>
+<main>
+  <aside>
+    <h3>Staff</h3><div id="staff"></div>
+    <h3>Customers</h3><div id="convs"></div>
+    <div class="row"><select id="newcust" style="width:100%"></select></div>
+    <div class="row"><input id="newnum" placeholder="New number, e.g. 2348099000001" style="width:100%"></div>
+  </aside>
+  <section id="chatcol">
+    <div id="chathead"></div>
+    <div id="chat"></div>
+    <div id="hints"></div>
+    <form id="composer"><input type="text" id="text" placeholder="Type a message" autocomplete="off">
+      <label class="t" id="voicewrap"><input type="checkbox" id="voice">voice note</label>
+      <button type="button" id="shot" title="Send a payment screenshot with no text">Screenshot</button>
+      <button class="pri">Send</button></form>
+  </section>
+  <section id="side"><div id="tabs" role="tablist"></div><div id="view"></div></section>
+</main>
+<div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const N=n=>'₦'+Number(n||0).toLocaleString();
+let S=null, SPEC=null, me='2348030100001', tab='trace', walk=null, lastTrace=[];
+const TABS=[['trace','Step trace'],['orders','Orders'],['tickets','Tickets'],['dispatch','Dispatch'],['accounts','Accounts sheet'],['setup','Owner and setup'],['walk','Walkthroughs'],['check','Checklist']];
+async function api(route,body){const r=await fetch('/api/'+route,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:undefined);return r.json()}
+function toast(t){const e=$('toast');e.textContent=typeof t==='string'?t:JSON.stringify(t,null,1);e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',6000)}
+async function act(route,body,quiet){const r=await api(route,body);if(r&&r.trace)lastTrace=r.trace;if(r&&r.error)toast(r.error);else if(!quiet&&r&&r.result&&(r.result.error||r.result.reply||r.result.refused))toast(r.result.error||r.result.reply||r.result.refused);else if(!quiet&&r&&r.result&&route!=='event')toast(r.result.note||r.result);await load();return r}
+async function load(){S=await api('state?wa='+encodeURIComponent(me));render()}
+const stepInfo=id=>SPEC.steps.find(s=>s.id===id);
+const chip=(id,cls='')=>{const s=stepInfo(id);return `<span class="st ${s?s.kind:''} ${cls}" title="${esc(s?s.title+' ('+SPEC.kinds[s.kind]+')':'')}">${id}</span>`};
+const label=wa=>{const s=S.staff.find(x=>x.wa_id===wa);if(s)return s.name;const c=S.conversations.find(x=>x.wa_id===wa)||S.customers.find(x=>x.wa_id===wa);return c&&c.name?c.name+(c.customer_code||c.code?' ('+(c.customer_code||c.code)+')':''):wa};
+
+function render(){
+  $('clock').textContent=`${S.clock.day} ${S.clock.date} ${S.clock.time} (Lagos)`;
+  $('staffed').textContent=S.clock.staffed?'staffed hours':'outside staffed hours';$('staffed').className='pill '+(S.clock.staffed?'g':'y');
+  $('ai').value=S.ai.name==='Claude'?'claude':'offline';
+  document.querySelectorAll('[data-flag]').forEach(c=>c.checked=!!S.flags[c.dataset.flag]);
+  $('inv').textContent=S.flags.aiForceInvalid?`AI invalid: ${S.flags.aiForceInvalid} left`:'Next AI output invalid ×2';
+  const who=(wa,name,sub)=>`<button class="who" data-wa="${esc(wa)}" aria-current="${wa===me}"><span>${esc(name)} ${sub?`<small>${esc(sub)}</small>`:''}</span>${S.unread[wa]?`<span class="pill">${S.unread[wa]}</span>`:''}</button>`;
+  $('staff').innerHTML=S.staff.map(s=>who(s.wa_id,s.name,{BIS:'sales',TUN:'operations',KUN:'lead loader',MUS:'gate',ADA:'accounts',OWN:'owner',EMM:'builder',LOD:''}[s.role])).join('');
+  const cv=S.conversations.length?S.conversations:[{wa_id:'2348030100001',name:'Chika Stores',customer_code:'C001'}];
+  $('convs').innerHTML=cv.map(c=>who(c.wa_id,c.name||c.wa_id,(c.customer_code||'new')+(c.handoff_state==='paused'?' · with Bisi':''))).join('');
+  $('newcust').innerHTML='<option value="">Chat as another customer…</option>'+S.customers.filter(c=>c.wa_id).map(c=>`<option value="${c.wa_id}">${c.code} ${esc(c.name)}${c.opening_debt?' · owes '+N(c.opening_debt):''}${c.credit_limit?' · credit '+N(c.credit_limit):''}</option>`).join('');
+  const isStaff=S.staff.some(s=>s.wa_id===me);
+  $('chathead').innerHTML=`${esc(label(me))} <small>${isStaff?'staff WhatsApp':'customer WhatsApp · '+esc(me)}</small>`;
+  $('voicewrap').style.display=$('shot').style.display=isStaff?'none':'';
+  const c=$('chat'),atEnd=c.scrollHeight-c.scrollTop-c.clientHeight<80;
+  c.innerHTML=S.chat.map((m,i)=>m.dir==='in'?`<div class="msg in">${m.type==='voice'?'🎤 voice note'+(m.transcript?': “'+esc(m.transcript)+'”':' (no transcript)'):m.type==='image'?'🖼 screenshot':m.type==='button'?'▸ '+esc(m.text):esc(m.text)}<span class="meta">${m.at.slice(11,16)}Z · ${m.type}</span></div>`
+    :`<div class="msg out ${m.status==='failed'?'fail':''}">${esc(m.body)}${m.doc?`\n<a href="${m.doc}" target="_blank">Open PDF</a>`:''}${m.buttons&&m.buttons.length&&i===S.chat.length-1&&!isStaff?`<span class="btns">${m.buttons.map(b=>`<button class="sm" data-btn="${esc(b)}">${esc(b)}</button>`).join('')}</span>`:''}<span class="meta">${esc(m.actor==='AI'?'Claude agent':m.actor==='BIS'?'Bisi':'system')} · ${esc(m.kind)}${m.template?' · approved template (outside 24h window)':''}${m.status==='failed'?' · SEND FAILED: '+esc(m.fail_action):''}</span></div>`).join('')||'<p class="mut">No messages yet.</p>';
+  if(atEnd)c.scrollTop=c.scrollHeight;
+  $('hints').innerHTML=S.hints.map(h=>`<button type="button" data-hint="${esc(h)}">${esc(h)}</button>`).join('');
+  $('tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${k===tab}">${l}</button>`).join('');
+  $('view').innerHTML=VIEWS[tab]();
+}
+const tbl=(heads,rows)=>rows.length?`<table><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c??''}</td>`).join('')}</tr>`).join('')}</table>`:'<p class="mut">Nothing yet.</p>';
+const st=s=>`<span class="pill ${/Paid$|Delivered|Dispatched|closed|approved|complete|departed|locked|up|set|resolved/.test(s)&&!/Unpaid/.test(s)?'g':/Unpaid|open|queued|review|pending|flagged|missing|Part/.test(s)?'y':/Cancel|reject|down|failed/.test(s)?'r':''}">${esc(s)}</span>`;
+const VIEWS={
+ trace(){return `<h2>Last action</h2><div class="steps">${lastTrace.map(s=>chip(s)).join('')||'<span class="mut">Send a message to see the steps it passes through.</span>'}</div>
+  <h2>Recent steps <span class="mut" style="font-weight:400">(${S.seen.length} of ${SPEC.steps.length} step IDs reached in this data set)</span></h2>
+  ${tbl(['Step','What happened','Who','When'],S.steps.slice().reverse().slice(0,80).map(s=>{const i=stepInfo(s.step)||{};return [chip(s.step),esc(i.title||'')+(s.note?` <span class="mut">${esc(s.note)}</span>`:''),esc((SPEC.actors.find(a=>a.id===i.actor)||{}).name||''),s.at.slice(5,16).replace('T',' ')+'Z']}))}`},
+ orders(){return `<h2>Orders</h2>${tbl(['Order','Customer','Zone','Bags','Total','State','Payment','Path','Received','Promise','Hold'],S.orders.map(o=>[`<b>${o.id}</b>`,esc(o.customer)+' '+o.customer_code,o.zone_id,o.bags+(o.delivered_bags?` (${o.delivered_bags} delivered)`:''),N(o.total),st(o.state),st(o.payment_status),esc(o.payment_path||'')+(o.credit_state?' · '+esc(o.credit_state):''),o.received_at.slice(5,16).replace('T',' ')+'Z',o.promised_date||'<span class="mut">not confirmed</span>',esc(o.hold_reason||o.cancel_reason||'')]))}
+  <h2>Bisi's call and walk-in form</h2><div class="card"><div class="row"><input id="f_code" placeholder="C-code, e.g. C014" size="12"><input id="f_name" placeholder="or new customer name" size="18"><input id="f_bags" placeholder="bags" size="5"><select id="f_zone">${S.zones.map(z=>`<option value="${z.id}">${esc(z.name)}${z.active?'':' (not served)'}</option>`).join('')}</select><select id="f_path"><option>transfer</option><option>cash</option><option>credit</option></select><label class="t"><input type="checkbox" id="f_dup">not a duplicate</label><button class="pri" data-do="form">Create order</button></div><p class="note">Same validation as WhatsApp orders: active product, whole bags, served zone, 30-minute duplicate check.</p></div>
+  <h2>Offers log</h2>${tbl(['When','Offer','Reply','Accepted'],S.offers.map(o=>[o.at.slice(5,16),o.offered_price!=null?N(o.offered_price):'none stated',esc(o.reply),o.accepted?'yes':'no']))}`},
+ tickets(){return `<h2>Staff tickets and tasks</h2>${tbl(['#','Type','Reason','Order','For','State','Sent','Answer','Reminders'],S.tickets.map(t=>['#'+t.id,t.type,esc(t.reason),t.order_id||'',t.assignee_role,st(t.state),t.sent_at?t.sent_at.slice(11,16)+'Z':'<span class="mut">queued</span>',esc(t.answer||''),esc(JSON.parse(t.reminders||'[]').join(', '))+(t.escalated_at?' · escalated':'')]))}
+  <h2>Owner decision log</h2>${tbl(['#','Kind','Decision','By','When'],S.decisions.map(d=>[d.ticket_id?'#'+d.ticket_id:'',esc(d.kind),esc(d.decision),esc(d.by),d.at.slice(5,16)]))}
+  <h2>AI errors</h2>${tbl(['When','Error','Model','Prompt'],S.model_errors.map(e=>[e.at.slice(5,16),esc(e.error),esc(e.model),esc(e.prompt_version)]))}
+  <h2>ChangeLog</h2>${tbl(['When','What','Action','Detail','By'],S.changes.map(c=>[c.at.slice(5,16),esc(c.entity+' '+c.entity_id),esc(c.action),`<span class="mut">${esc(String(c.detail).slice(0,140))}</span>`,esc(c.actor)]))}`},
+ dispatch(){return `<h2>Dispatch lists</h2>${S.batches.map(b=>`<div class="card"><b>${b.id}</b> v${b.version} · ${b.date} · cut-off ${b.grp} ${st(b.state)} · loaders available: ${esc(JSON.parse(b.available).join(', ')||'none yet')}${tbl(['No.','Order','Zone','Bags','Status','Truck'],b.lines.map(l=>[l.n,l.order_id+' '+l.customer_code,l.zone_id,l.bags,st(l.status),l.truck||'']))}</div>`).join('')||'<p class="mut">No list yet. A list is built at each cut-off (6:30am and 7:00am, Monday to Saturday) from orders that have a date from Tunde and an eligible payment.</p>'}
+  <h2>Manifests</h2>${S.manifests.map(m=>`<div class="card"><b>${m.id}</b> v${m.version} · truck ${m.vehicle} · ${m.zone_id} ${st(m.state)} ${m.driver?'· driver '+m.driver:''} ${m.trip?'· left '+m.trip.departed_at.slice(11,16)+'Z'+(m.trip.fuel!=null?' · fuel '+N(m.trip.fuel)+', allowance '+N(m.trip.allowance):''):''}${tbl(['Line','Order','Bags','Checked by','Note'],m.lines.map(l=>[l.n,l.order_id,l.bags,l.checked_by?esc(l.checked_by):'<span class="mut">not checked</span>',l.mismatch?'count reported: '+esc(l.mismatch):'']))}</div>`).join('')||'<p class="mut">No manifest yet.</p>'}
+  <h2>Trucks</h2>${tbl(['Truck','Capacity (bags)'],S.trucks.map(t=>[t.n,t.capacity_bags??'<span class="pill y">missing</span>']))}`},
+ accounts(){return `<p class="note">Adaeze's view. The database is the single record; only rows she approves here are written back, once, with a ChangeLog entry.</p>
+  <h2>Accounts rows</h2>${tbl(['Order','Customer','Total','Paid','Balance','Receipts','Promise','Status'],S.sheet.map(r=>[r.order,esc(r.customer),N(r.total),N(r.paid),N(r.balance),esc(r.receipts.join(', ')),r.promised_date||'',`<span class="pill ${{green:'g',red:'r',yellow:'y'}[r.colour]||''}">${esc(r.status_text)}</span>${r.locked?' 🔒':''}`]))}
+  <h2>Reconciliation queue</h2>${tbl(['#','Order','Amount','Ref','Payer','Why','State',''],S.reconciliation.map(r=>[r.id,r.order_id,N(r.amount),esc(r.reference),esc(r.payer),esc(r.reason),st(r.state),r.state==='open'?`<button class="sm" data-do="rec" data-id="${r.id}">Mark resolved</button>`:esc(r.resolution||'')]))}
+  <h2>Payer aliases</h2>${tbl(['Customer','Alias','State',''],S.aliases.map(a=>[a.customer_code,esc(a.alias),st(a.state),a.state==='flagged'?`<button class="sm" data-do="alias" data-id="${a.id}" data-ok="1">Approve</button> <button class="sm" data-do="alias" data-id="${a.id}">Reject</button>`:esc(a.decided_by||'')]))}
+  <h2>Credit notes and refunds</h2>${tbl(['#','Order','Kind','Bags','Value','Reason','State',''],S.credit_notes.map(c=>[c.id,c.order_id,c.kind,c.bags??'',N(c.value),esc(c.reason),st(c.state),c.state==='adaeze_review'?`<button class="sm" data-do="cn" data-id="${c.id}" data-ok="1">Recommend to owner</button> <button class="sm" data-do="cn" data-id="${c.id}">Reject</button>`:'']))}
+  <h2>Unit cost</h2><div class="card">${S.unit_costs.map(u=>`${u.month}: ${u.cost} (dated ${u.dated}${u.carried_from?', carried from '+u.carried_from:''})`).join(' · ')||'<span class="pill y">no unit cost on record</span>'}<div class="row"><input id="uc_m" value="${S.clock.date.slice(0,7)}" size="8"><input id="uc_c" placeholder="cost per bag" size="10"><button data-do="uc">Approve unit cost</button></div></div>
+  <h2>4pm statement import</h2><div class="card"><textarea id="stmt" rows="3" style="width:100%" placeholder="date, amount, reference, payer (one per line)"></textarea><div class="row"><button data-do="stmt">Import and match</button><span class="note">${S.statements.n||0} rows imported, ${S.statements.matched||0} matched.</span></div></div>
+  <h2>Month close</h2><div class="card">${S.months.map(m=>`${m.month} ${st(m.state)}`).join(' ')||'<span class="mut">No pack yet (built at 8am on working day 1).</span>'}<div class="row"><input id="mc_m" value="${S.clock.date.slice(0,7)}" size="8"><button data-do="pack">Build pack now</button><button data-do="mok">Review OK: lock and send to owner</button><button data-do="mno">Not OK: rebuild</button><button data-do="reopen">Ask to reopen (owner decides)</button></div></div>
+  <h2>Reports</h2>${tbl(['Report','Period',''],S.reports.map(r=>[esc(r.summary),r.period,`<a href="/reports/${r.id}" target="_blank">open</a>`]))}`},
+ setup(){return `<h2>Reference values <span class="mut" style="font-weight:400">(missing values are never treated as zero)</span></h2>${tbl(['Key','Value','Status','Approval version'],S.settings.map(s=>[esc(s.key),`<span class="mono">${esc(JSON.stringify(s.value))}</span>`,st(s.status),s.approval_version]))}
+  <div class="card"><div class="row"><select id="set_k">${S.settings.map(s=>`<option>${esc(s.key)}</option>`).join('')}</select><input id="set_v" placeholder='value, e.g. 1100 or {"SACHET":{"floor":380}}' size="40"><button data-do="set">Save owner-approved value</button></div>
+  <p class="note">negotiation_bands example: {"SACHET":{"floor":380}}. truck_capacities example: {"all":300} or {"3":280}. bank_details example: {"bank":"…","account_number":"…","account_name":"…"}.</p>
+  <div class="row"><input id="cr_c" placeholder="C-code" size="8"><input id="cr_l" placeholder="approved credit limit" size="16"><button data-do="credit">Set customer credit limit</button></div></div>
+  <h2>Zones</h2>${tbl(['Zone','Cut-off','Also known as','Live'],S.zones.map(z=>[esc(z.name),z.cutoff,esc(JSON.parse(z.aliases).join(', ')),z.active?'yes':'no']))}
+  <h2>Propose a new zone (Tunde)</h2><div class="card"><div class="row"><input id="z_name" placeholder="zone name" size="14"><input id="z_km" placeholder="return km" size="9"><input id="z_os" placeholder="typical order (bags)" size="16"><button data-do="zone">Run feasibility check</button></div><p class="note">Uses the saved fuel price, km per litre, salary allocation, allowances, truck capacity and unit cost. Any missing input gives the result "Incomplete". A feasible result still needs Mr Bolaji's approval before the zone goes live.</p>
+  ${S.zone_proposals.map(z=>`<pre>${esc(z.name)} · ${esc(z.state)}\n${esc(JSON.stringify(z.result,null,1))}</pre>`).join('<hr>')}</div>
+  <h2>Zone requests from customers</h2>${tbl(['Place','Message','When'],S.zone_requests.map(z=>[esc(z.place),esc(z.message),z.at.slice(5,16)]))}
+  <h2>Integrations</h2><div class="card">${S.integrations.map(i=>`<span class="row">${esc(i.name)} ${st(i.state)} ${i.state==='down'?`since ${i.down_since.slice(11,16)}Z, ${i.retries} retries${i.alerted?', alert sent':''}`:''} <button class="sm" data-do="integ" data-name="${i.name}" data-state="${i.state==='up'?'down':'up'}">${i.state==='up'?'Take down':'Bring back'}</button></span>`).join('')}<p class="note">${S.queued_events} event(s) queued for replay. After 15 staffed minutes down, Emmanuel and Tunde are alerted and the manual fallback applies.</p></div>
+  <h2>WhatsApp capability check (before go-live)</h2><div class="card"><div class="row">${['multi_item','voice','takeover','staff_access'].map(k=>`<label class="t"><input type="checkbox" id="cap_${k}" checked>${k.replace('_',' ')}</label>`).join('')}<button data-do="cap">Record check</button></div></div>
+  <h2>Verified payment feed (optional)</h2><div class="card"><div class="row"><input id="pf_o" placeholder="order ID" size="16"><input id="pf_a" placeholder="amount" size="8"><input id="pf_r" placeholder="reference" size="10"><input id="pf_s" placeholder="sender name" size="16"><button data-do="feed">Send settled credit</button></div><p class="note">Only used when "payment feed" is ticked in the top bar.</p></div>`},
+ walk(){return `<p class="note">Each case runs on a fresh in-memory copy, so your data here is not touched. A case passes when its steps appear in the trace in the order drawn on the flowchart and every outcome check holds.</p><div class="row"><button class="pri" data-do="walkall">Run all 10 cases</button></div>
+  ${(walk||[]).map(r=>`<div class="card"><b>${r.n}. ${esc(r.title)}</b> <span class="pill ${r.pass?'g':'r'}">${r.pass?'pass':'fail'}</span><div class="note">Expected: ${esc(r.expected)}</div>
+   <div class="row">${r.checks.map(c=>`<span class="pill ${c.ok?'g':'r'}">${c.ok?'✓':'✗'} ${esc(c.name)}</span>`).join('')}</div>${r.missing.length?`<div class="row">Missing steps: ${r.missing.map(s=>chip(s,'miss')).join('')}</div>`:''}
+   <details><summary class="note">Step trace (${r.trace.length})</summary><div class="steps">${r.trace.map(s=>chip(s)).join('')}</div></details>
+   <details><summary class="note">Messages sent (${r.messages.length})</summary>${tbl(['To','From','Message'],r.messages.map(m=>[esc(m.to_wa),esc(m.actor),esc(m.body)]))}</details></div>`).join('')}`},
+ check(){const seen=new Set(S.seen);const rows=SPEC.checklist;const full=rows.filter(c=>c.steps.every(s=>seen.has(s))).length;
+  return `<p class="note">One row per Build Brief checkbox. A step turns green once this data set has passed through it. ${full} of ${rows.length} rows have every step reached so far; run the walkthroughs and try the cases yourself to reach the rest.</p>
+  ${tbl(['Ref','The system must…','Steps','Evidence to look for'],rows.map(c=>[c.id,esc(c.text),`<span class="steps">${c.steps.map(s=>`<span class="st ${seen.has(s)?'s':''}" title="${esc((stepInfo(s)||{}).title||'')}">${s}</span>`).join('')}</span>`,esc(c.evidence)]))}`}
+};
+const val=id=>$(id)?$(id).value.trim():'';
+const DO={
+ form:()=>act('form/order',{customer_code:val('f_code')||undefined,name:val('f_name')||undefined,bags:val('f_bags'),zone:val('f_zone'),path:val('f_path'),allowDuplicate:$('f_dup').checked}),
+ rec:d=>act('sheet/approve',{kind:'reconciliation',id:+d.id,note:'resolved by Adaeze'}),
+ alias:d=>act('sheet/approve',{kind:'alias',id:+d.id,approve:!!d.ok}),
+ cn:d=>act('sheet/creditnote',{id:+d.id,recommend:!!d.ok}),
+ uc:()=>act('sheet/approve',{kind:'unit_cost',month:val('uc_m'),cost:+val('uc_c')}),
+ stmt:()=>act('sheet/statement',{csv:val('stmt')}),
+ pack:()=>act('sheet/pack',{month:val('mc_m')}), mok:()=>act('sheet/month',{month:val('mc_m'),ok:true}), mno:()=>act('sheet/month',{month:val('mc_m'),ok:false}),
+ reopen:()=>act('sheet/sensitive',{links:{action:'reopen_month',month:val('mc_m')},facts:{request:'Reopen month '+val('mc_m')}}),
+ set:()=>act('setting',{key:val('set_k'),value:val('set_v'),actor:'owner (console)'}),
+ credit:()=>act('customer/credit',{code:val('cr_c').toUpperCase(),limit:+val('cr_l')}),
+ zone:()=>act('zone/propose',{name:val('z_name'),return_km:val('z_km'),order_size:val('z_os')}),
+ integ:d=>act('integration',{name:d.name,state:d.state}),
+ cap:()=>act('capability',Object.fromEntries(['multi_item','voice','takeover','staff_access'].map(k=>[k,$('cap_'+k).checked]))),
+ feed:()=>act('provider',{signature:'sim-secret',status:'settled',currency:'NGN',order_ref:val('pf_o'),amount:+val('pf_a'),reference:val('pf_r'),sender:val('pf_s')}),
+ walkall:async()=>{toast('Running the 10 walkthrough cases…');walk=await api('scenarios',{});render();toast(`${walk.filter(w=>w.pass).length} of ${walk.length} cases pass.`)}
+};
+function sendMsg(extra){const text=$('text').value.trim();if(!text&&!extra)return;$('text').value='';const v=$('voice').checked&&!extra&&!S.staff.some(s=>s.wa_id===me);$('voice').checked=false;
+  return act('event',extra||(v?{from:me,type:'voice',transcript:text}:{from:me,type:'text',text}),true)}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.wa){me=t.dataset.wa;load()}
+  else if(t.dataset.tab){tab=t.dataset.tab;render()}
+  else if(t.dataset.hint){$('text').value=t.dataset.hint;$('text').focus()}
+  else if(t.dataset.btn)sendMsg({from:me,type:'button',payload:t.dataset.btn})
+  else if(t.dataset.adv)act('clock',{advance:+t.dataset.adv},true)
+  else if(t.dataset.do)DO[t.dataset.do](t.dataset)});
+$('composer').addEventListener('submit',e=>{e.preventDefault();sendMsg()});
+$('shot').onclick=()=>sendMsg({from:me,type:'image',text:''});
+$('setbtn').onclick=()=>$('setat').value&&act('clock',{set:$('setat').value},true);
+const minsTo=hm=>{const [h,m]=S.clock.time.split(':').map(Number),[H,M]=hm.split(':').map(Number);let d=(H*60+M)-(h*60+m);if(d<=0)d+=1440;return d};
+$('tocut').onclick=()=>act('clock',{advance:minsTo('06:30')},true);
+$('to7pm').onclick=()=>act('clock',{advance:minsTo('19:00')},true);
+$('ai').onchange=e=>act('ai',{mode:e.target.value});
+$('inv').onclick=()=>act('flags',{aiForceInvalid:2},true);
+document.querySelectorAll('[data-flag]').forEach(c=>c.onchange=()=>act('flags',{[c.dataset.flag]:c.checked},true));
+$('demo').onclick=()=>act('demo',{});
+$('reset').onclick=async()=>{if(confirm('Clear all orders, chats and settings in this local build and start again?')){await api('reset',{});lastTrace=[];walk=null;me='2348030100001';load()}};
+$('newcust').onchange=e=>{if(e.target.value){me=e.target.value;load()}};
+$('newnum').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){me=e.target.value.trim();e.target.value='';load()}};
+(async()=>{SPEC=await (await fetch('/spec.json')).json();await load();setInterval(()=>{if(!document.querySelector('#view input:focus,#view textarea:focus,#view select:focus'))load()},8000)})();
+</script>
+</body>
+</html>
